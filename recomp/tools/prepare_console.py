@@ -10,6 +10,7 @@ Usage: recomp/tools/prepare_console.py <Wii storage folder> <console folder> [--
 Then: <build>/wii-recomp --console <console folder>, with a disc image from make_disc.py
 in <console folder>/drive for a disc in the drive.
 """
+
 import argparse
 import shutil
 import sys

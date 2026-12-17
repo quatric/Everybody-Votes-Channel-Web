@@ -8,6 +8,7 @@ Each page talks to the channel through the objects it gives pages (wiiShop, wiiS
 as documented by the Open Shop Channel (docs.oscwii.org/wii-shop-channel). Downloading
 is refused on our own page: nothing here hands out titles.
 """
+
 import html
 import json
 import re
@@ -17,15 +18,31 @@ from urllib.parse import quote
 IMAGES = "/oss/oss/common/images/"
 PER_PAGE = 10
 # The Virtual Console's systems, in the order the Shop listed them, by the names in the catalogue.
-SYSTEMS = [("NES", ["NES"]), ("Super NES", ["Super NES"]), ("Nintendo 64", ["Nintendo 64"]),
-           ("Sega Genesis", ["Sega Genesis", "SEGA Mega Drive"]), ("TurboGrafx16", ["TurboGrafx16", "Turbografx16"]),
-           ("NEOGEO", ["NEOGEO"]), ("Master System", ["Master System", "MASTER SYSTEM"]),
-           ("Commodore 64", ["Commodore 64"]), ("Virtual Console Arcade", ["Virtual Console Arcade"])]
+SYSTEMS = [
+    ("NES", ["NES"]),
+    ("Super NES", ["Super NES"]),
+    ("Nintendo 64", ["Nintendo 64"]),
+    ("Sega Genesis", ["Sega Genesis", "SEGA Mega Drive"]),
+    ("TurboGrafx16", ["TurboGrafx16", "Turbografx16"]),
+    ("NEOGEO", ["NEOGEO"]),
+    ("Master System", ["Master System", "MASTER SYSTEM"]),
+    ("Commodore 64", ["Commodore 64"]),
+    ("Virtual Console Arcade", ["Virtual Console Arcade"]),
+]
 VIRTUAL_CONSOLE = {name for _, names in SYSTEMS for name in names}
 # What a Virtual Console game usually cost on each system, for titles the catalogue has
 # no price for.
-USUAL_POINTS = {"NES": 500, "Super NES": 800, "Nintendo 64": 1000, "Sega Genesis": 800, "TurboGrafx16": 600,
-                "NEOGEO": 900, "Master System": 500, "Commodore 64": 500, "Virtual Console Arcade": 800}
+USUAL_POINTS = {
+    "NES": 500,
+    "Super NES": 800,
+    "Nintendo 64": 1000,
+    "Sega Genesis": 800,
+    "TurboGrafx16": 600,
+    "NEOGEO": 900,
+    "Master System": 500,
+    "Commodore 64": 500,
+    "Virtual Console Arcade": 800,
+}
 SYSTEM_OF = {name: system for system, names in SYSTEMS for name in names}
 KINDS = {"vc": "Virtual Console", "wiiware": "WiiWare", "channels": "Wii Channels"}
 
@@ -121,7 +138,10 @@ function started() {
 
 
 def page(title, body, style="", wallpaper=0, sheets=(), background=None):
-    links = "".join(f'<link href="/oss/oss/common/css/{name}" rel="stylesheet" type="text/css" />' for name in ("oss.css",) + tuple(sheets))
+    links = "".join(
+        f'<link href="/oss/oss/common/css/{name}" rel="stylesheet" type="text/css" />'
+        for name in ("oss.css",) + tuple(sheets)
+    )
     back = f"background-image: url({IMAGES}{background});" if background else ""
     return f"""<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
 <html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
@@ -142,10 +162,12 @@ body {{ margin: 0; background-color: #ffffff; background-repeat: no-repeat; {bac
 
 def hover(name, normal, over, link, width, height, sound_on_click="decideSound()"):
     """A spacer over a picture that swaps the picture while the pointer is on it."""
-    return (f'<a href="javascript:go(\'{link}\')" onclick="{sound_on_click}">'
-            f'<img src="{IMAGES}spacer.gif" width="{width}" height="{height}" border="0" '
-            f'onmouseover="swap(\'{name}\', \'{IMAGES}{over}\'); focusSound();" '
-            f'onmouseout="swap(\'{name}\', \'{IMAGES}{normal}\')" /></a>')
+    return (
+        f'<a href="javascript:go(\'{link}\')" onclick="{sound_on_click}">'
+        f'<img src="{IMAGES}spacer.gif" width="{width}" height="{height}" border="0" '
+        f"onmouseover=\"swap('{name}', '{IMAGES}{over}'); focusSound();\" "
+        f"onmouseout=\"swap('{name}', '{IMAGES}{normal}')\" /></a>"
+    )
 
 
 def under_button(side, text, script):
@@ -173,8 +195,11 @@ def frame(title, back_link="W_03.jsp", long_line=False):
     """A browsing page's frame: its title, the button back to the start, the dotted lines,
     the balance and the Wii Menu button."""
     dots = "･" * 73
-    upper = (f'<div class="dot" id="upperLineLong">{dots}</div>' if long_line
-             else f'<div class="dot" id="line01">{"･" * 59}</div>')
+    upper = (
+        f'<div class="dot" id="upperLineLong">{dots}</div>'
+        if long_line
+        else f'<div class="dot" id="line01">{"･" * 59}</div>'
+    )
     return f"""<div id="text01-01" class="at" style="left:29px; top:28px; width:442px; height:36px; z-index:33; overflow:hidden">
   <div align="left" class="titleBlackL">{e(title)}</div></div>
 <div id="tophelpshadow"><img src="{IMAGES}banner/top_help_shadow01.gif" width="132" height="75" /></div>
@@ -209,9 +234,11 @@ def welcome(catalogue):
 
 def main_menu(catalogue):
     """W_03: the three kinds of title, and the account's buttons."""
-    big = [("01", "17", "vc", "top_buy_vc", "Virtual Console", "B_01.jsp?kind=vc"),
-           ("07", "210", "wiiware", "top_buy_wiiware", "WiiWare", "B_01.jsp?kind=wiiware"),
-           ("02", "403", "channels", "top_buy_wiichannel", "Wii Channels", "B_04.jsp?kind=channels")]
+    big = [
+        ("01", "17", "vc", "top_buy_vc", "Virtual Console", "B_01.jsp?kind=vc"),
+        ("07", "210", "wiiware", "top_buy_wiiware", "WiiWare", "B_01.jsp?kind=wiiware"),
+        ("02", "403", "channels", "top_buy_wiichannel", "Wii Channels", "B_04.jsp?kind=channels"),
+    ]
     parts = []
     for number, left, _, picture, text, link in big:
         x = int(left)
@@ -221,8 +248,11 @@ def main_menu(catalogue):
   <div align="center" class="contentsBlackS">{e(text)}</div></div>
 <div class="at" style="left:{x + 10}px; top:83px; width:171px; height:129px; z-index:100">
   {hover(f"Image{number}", f"banner/{picture}_a.png", f"banner/{picture}_b.png", link, 171, 129)}</div>""")
-    small = [("04", 21, "Account Activity", "W_04.jsp?what=activity"), ("06", 212, "Titles You've Downloaded", "W_04.jsp?what=owned"),
-             ("05", 403, "Settings and Features", "W_04.jsp?what=settings")]
+    small = [
+        ("04", 21, "Account Activity", "W_04.jsp?what=activity"),
+        ("06", 212, "Titles You've Downloaded", "W_04.jsp?what=owned"),
+        ("05", 403, "Settings and Features", "W_04.jsp?what=settings"),
+    ]
     for number, x, text, link in small:
         parts.append(f"""<div class="at" style="left:{x}px; top:303px; width:184px; height:59px; z-index:24">
   <img src="{IMAGES}banner/option2_a.png" width="184" height="59" id="Image{number}" /></div>
@@ -251,13 +281,17 @@ def kind_menu(catalogue, kind):
     """B_01: one kind of title's ways in: popular, newest, by system or by genre."""
     name = KINDS.get(kind, "Virtual Console")
     count = len(catalogue.choose(kind))
-    rows = [("01", 28, 105, 260, "B01_halfbanner", "Popular Titles", f"B_04.jsp?kind={kind}&order=popular"),
-            ("02", 320, 105, 260, "B01_halfbanner", "Newest Additions", f"B_04.jsp?kind={kind}&order=newest")]
+    rows = [
+        ("01", 28, 105, 260, "B01_halfbanner", "Popular Titles", f"B_04.jsp?kind={kind}&order=popular"),
+        ("02", 320, 105, 260, "B01_halfbanner", "Newest Additions", f"B_04.jsp?kind={kind}&order=newest"),
+    ]
     if kind == "vc":
         rows.append(("03", 28, 190, 552, "B01_banner", "Search by Platform", "B_02.jsp?kind=vc"))
     rows.append(("04", 28, 275 if kind == "vc" else 190, 552, "B01_banner", "Search by Genre", f"B_03.jsp?kind={kind}"))
-    parts = [f"""<div class="at" style="left:29px; top:80px; width:545px; height:18px; z-index:61">
-  <div align="left" class="contentsGrayM">{count} titles</div></div>"""]
+    parts = [
+        f"""<div class="at" style="left:29px; top:80px; width:545px; height:18px; z-index:61">
+  <div align="left" class="contentsGrayM">{count} titles</div></div>"""
+    ]
     for number, x, y, width, picture, text, link in rows:
         parts.append(f"""<div class="at" style="left:{x}px; top:{y}px; width:{width}px; height:85px; z-index:28">
   <img src="{IMAGES}banner/{picture}_a.png" width="{width}" height="85" id="Image{number}" /></div>
@@ -296,8 +330,10 @@ def systems(catalogue):
 
 
 def genres(catalogue, kind):
-    choices = [(genre, len(catalogue.choose(kind, genre=genre)), f"B_04.jsp?kind={kind}&genre={quote(genre)}")
-               for genre in catalogue.genres(kind)]
+    choices = [
+        (genre, len(catalogue.choose(kind, genre=genre)), f"B_04.jsp?kind={kind}&genre={quote(genre)}")
+        for genre in catalogue.genres(kind)
+    ]
     return choice_list("Search by Genre", choices)
 
 
@@ -323,7 +359,7 @@ def title_list(catalogue, kind=None, system=None, genre=None, order="popular", n
     titles = catalogue.choose(kind, system, genre, order)
     pages = max(1, (len(titles) + PER_PAGE - 1) // PER_PAGE)
     number = min(max(1, number), pages)
-    shown = titles[(number - 1) * PER_PAGE:number * PER_PAGE]
+    shown = titles[(number - 1) * PER_PAGE : number * PER_PAGE]
     heading = system or genre or {"popular": "Popular Titles", "newest": "Newest Additions"}.get(order, "Titles")
     if kind == "channels":
         heading = "Wii Channels"
@@ -334,15 +370,19 @@ def title_list(catalogue, kind=None, system=None, genre=None, order="popular", n
         rows.append(f"""<div class="at" style="left:0px; top:{y}px; width:488px; height:91px">
   <div class="at" style="left:0px; top:0px"><img src="{IMAGES}banner/B_04_softbanner_a.gif" width="488" height="91" id="Row{i}" /></div>
   <div class="at" style="left:18px; top:9px; width:96px; height:72px; z-index:9">{thumbnail(title, 96, 72)}</div>
-  <div class="at catalogTitleBlack" style="left:120px; top:8px; width:350px; z-index:10; overflow:hidden; white-space:nowrap">{e(title['title1'])}</div>
-  <div class="at catalogTitleBlack" style="left:120px; top:26px; width:350px; z-index:11; overflow:hidden; white-space:nowrap">{e(title['title2'])}</div>
-  <div class="at catalogTitleBlack_01" style="left:120px; top:46px; width:350px; height:18px; z-index:12">{e(title['publisher'])}</div>
-  <div class="at catalogTitleBlack_01" style="left:120px; top:64px; width:220px; height:14px; z-index:13">{e(title['console'])}</div>
+  <div class="at catalogTitleBlack" style="left:120px; top:8px; width:350px; z-index:10; overflow:hidden; white-space:nowrap">{e(title["title1"])}</div>
+  <div class="at catalogTitleBlack" style="left:120px; top:26px; width:350px; z-index:11; overflow:hidden; white-space:nowrap">{e(title["title2"])}</div>
+  <div class="at catalogTitleBlack_01" style="left:120px; top:46px; width:350px; height:18px; z-index:12">{e(title["publisher"])}</div>
+  <div class="at catalogTitleBlack_01" style="left:120px; top:64px; width:220px; height:14px; z-index:13">{e(title["console"])}</div>
   <div class="at catalogTitleBlue" style="left:264px; top:64px; width:206px; height:18px; z-index:2; text-align:right">{e(points_text(title))}</div>
   <div class="at" style="left:0px; top:0px; width:488px; height:91px; z-index:14">
     {hover(f"Row{i}", "banner/B_04_softbanner_a.gif", "banner/B_04_softbanner_b.gif", link, 488, 91)}</div>
 </div>""")
-    query = "&".join(f"{key}={quote(value)}" for key, value in (("kind", kind), ("system", system), ("genre", genre), ("order", order)) if value)
+    query = "&".join(
+        f"{key}={quote(value)}"
+        for key, value in (("kind", kind), ("system", system), ("genre", genre), ("order", order))
+        if value
+    )
     arrows = []
     if number > 1:
         arrows.append(f"""<div class="at" style="left:372px; top:385px; width:52px; height:52px; z-index:38">
@@ -360,32 +400,44 @@ def title_list(catalogue, kind=None, system=None, genre=None, order="popular", n
 <div class="at contentsGrayM" style="left:428px; top:400px; width:92px; height:36px; text-align:center; z-index:20">{number}/{pages}</div>
 {"".join(arrows)}"""
     left = frame(heading)
-    return page(heading, left.replace(under_button("L", "Wii Menu", "wiiMenu()"), "") + body
-                + under_button("L", "Back", "history.back()"))
+    return page(
+        heading,
+        left.replace(under_button("L", "Wii Menu", "wiiMenu()"), "")
+        + body
+        + under_button("L", "Back", "history.back()"),
+    )
 
 
 def details(catalogue, title_id):
     """B_05: one title, with the Download button that can't download."""
     title = catalogue.by_id.get((title_id or "").upper())
     if not title:
-        return page("Not found", frame("Details") + '<div class="fullScreenText plain">This title isn\'t in the catalogue.</div>')
+        return page(
+            "Not found",
+            frame("Details") + '<div class="fullScreenText plain">This title isn\'t in the catalogue.</div>',
+        )
     rating = title.get("rating") or ""
-    rating_picture = (f'<img src="{IMAGES}Pic_Rating/ESRB/ESRB_{e(rating)}.gif" width="46" height="69" />'
-                      if catalogue.region in ("US", "CA") and rating else "")
-    controllers = "".join(f'<img src="{IMAGES}banner/{e(name)}" height="40" />' for name in title["controllers"]["pictures"][:3])
+    rating_picture = (
+        f'<img src="{IMAGES}Pic_Rating/ESRB/ESRB_{e(rating)}.gif" width="46" height="69" />'
+        if catalogue.region in ("US", "CA") and rating
+        else ""
+    )
+    controllers = "".join(
+        f'<img src="{IMAGES}banner/{e(name)}" height="40" />' for name in title["controllers"]["pictures"][:3]
+    )
     body = f"""<div id="details">
   <img src="{IMAGES}banner/Details.gif" width="537" height="217" />
-  <div id="Platform"><div align="left" class="headerWhiteS">{e(title['console'])}</div></div>
+  <div id="Platform"><div align="left" class="headerWhiteS">{e(title["console"])}</div></div>
   <div id="Photo">{thumbnail(title, 160, 120)}</div>
   <div id="controller" style="width:77px; overflow:hidden">{controllers}</div>
   <div id="Rating">{rating_picture}</div>
-  <div class="style8 at" style="left:300px; top:28px; width:228px; height:65px; overflow:hidden; font-size:12px">{e(title.get('ratingdetails'))}</div>
-  <div id="date"><div align="left" class="catalogTitleBlack_01">{e(title['date'])}</div></div>
-  <div id="Players"><div align="left" class="catalogTitleBlack_01">{e(title['players'])}</div></div>
-  <div class="catalogTitleBlack_01" id="Publisher"><div align="left">{e(title['publisher'])}</div></div>
-  <div class="catalogTitleBlack_01" id="DisplayCategory" style="overflow:hidden" align="left">{e(title['genre'])}</div>
-  <div id="TitleName1" style="overflow:hidden" nowrap><div align="center" class="headerBlueM">{e(title['title1'])}</div></div>
-  <div id="TitleName2" style="overflow:hidden" nowrap><div align="center" class="headerBlueM">{e(title['title2'])}</div></div>
+  <div class="style8 at" style="left:300px; top:28px; width:228px; height:65px; overflow:hidden; font-size:12px">{e(title.get("ratingdetails"))}</div>
+  <div id="date"><div align="left" class="catalogTitleBlack_01">{e(title["date"])}</div></div>
+  <div id="Players"><div align="left" class="catalogTitleBlack_01">{e(title["players"])}</div></div>
+  <div class="catalogTitleBlack_01" id="Publisher"><div align="left">{e(title["publisher"])}</div></div>
+  <div class="catalogTitleBlack_01" id="DisplayCategory" style="overflow:hidden" align="left">{e(title["genre"])}</div>
+  <div id="TitleName1" style="overflow:hidden" nowrap><div align="center" class="headerBlueM">{e(title["title1"])}</div></div>
+  <div id="TitleName2" style="overflow:hidden" nowrap><div align="center" class="headerBlueM">{e(title["title2"])}</div></div>
 </div>
 <div id="buyButton" style="left:52px">
   <div id="buybanner"><img src="{IMAGES}banner/buy_a.gif" width="241" height="76" id="BuyImage" /></div>
@@ -401,7 +453,9 @@ def details(catalogue, title_id):
   <div class="at" style="left:0px; top:0px; width:241px; height:76px; z-index:35">{hover("GiftImage", "banner/buy_a.gif", "banner/buy_b.gif", f"B_06.jsp?titleId={title['id']}&gift=1", 241, 76)}</div>
   <div id="buyshadow"><img src="{IMAGES}banner/banner03_shadow.gif" width="274" height="90" /></div>
 </div>"""
-    framed = frame("Details", long_line=True).replace(under_button("L", "Wii Menu", "wiiMenu()"), under_button("L", "Back", "history.back()"))
+    framed = frame("Details", long_line=True).replace(
+        under_button("L", "Wii Menu", "wiiMenu()"), under_button("L", "Back", "history.back()")
+    )
     return page("Details", framed + body, sheets=("B_05.css",))
 
 
@@ -410,23 +464,33 @@ def refused(catalogue, title_id, gift=False):
     title = catalogue.by_id.get((title_id or "").upper(), {"title1": "This title"})
     what = "given as a gift" if gift else "downloaded"
     body = f"""<div class="fullScreenText plain" style="text-align:center">
-  <div class="headerBlueM">{e(title['title1'])}</div>
+  <div class="headerBlueM">{e(title["title1"])}</div>
   <p>This title can't be {what}.</p>
   <p>Nintendo's Wii Shop has closed, and this one, from your own computer, is only for
   looking round. It has nothing to download.</p></div>"""
-    framed = frame("Download").replace(under_button("L", "Wii Menu", "wiiMenu()"), under_button("L", "Back", "history.back()"))
+    framed = frame("Download").replace(
+        under_button("L", "Wii Menu", "wiiMenu()"), under_button("L", "Back", "history.back()")
+    )
     return page("Download", framed + body)
 
 
 def other(what):
     """W_04: the account's pages, which have nothing to show here."""
-    titles = {"activity": "Account Activity", "owned": "Titles You've Downloaded", "settings": "Settings and Features",
-              "points": "Add Wii Points"}
-    notes = {"activity": "There's no account activity: nothing can be bought here.",
-             "owned": "Nothing has been downloaded from this Shop, and nothing can be.",
-             "settings": "There's nothing to set for this Shop.",
-             "points": "Wii Points can't be added: nothing can be bought here."}
+    titles = {
+        "activity": "Account Activity",
+        "owned": "Titles You've Downloaded",
+        "settings": "Settings and Features",
+        "points": "Add Wii Points",
+    }
+    notes = {
+        "activity": "There's no account activity: nothing can be bought here.",
+        "owned": "Nothing has been downloaded from this Shop, and nothing can be.",
+        "settings": "There's nothing to set for this Shop.",
+        "points": "Wii Points can't be added: nothing can be bought here.",
+    }
     title = titles.get(what, "Wii Shop Channel")
     body = f'<div class="fullScreenText plain" style="text-align:center">{e(notes.get(what, ""))}</div>'
-    framed = frame(title).replace(under_button("L", "Wii Menu", "wiiMenu()"), under_button("L", "Back", "history.back()"))
+    framed = frame(title).replace(
+        under_button("L", "Wii Menu", "wiiMenu()"), under_button("L", "Back", "history.back()")
+    )
     return page(title, framed + body)

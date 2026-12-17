@@ -1,5 +1,6 @@
 """import_nand.py on a made-up NAND backup: a few files encrypted with a made-up key, in
 BootMii's layout, decrypted back into a storage folder."""
+
 import os
 import struct
 import subprocess
@@ -29,8 +30,8 @@ def encrypt(data):
 def build_backup(path, files, keys_at_end=True, spare=True):
     """A backup holding files ({path: bytes}) under the root, with sys/cert.sys first."""
     clusters = {}
-    fat = [0xfffe] * nand.CLUSTERS
-    tree = [(b"/", nand.FOLDER, 0xffff, 0xffff, 0)]
+    fat = [0xFFFE] * nand.CLUSTERS
+    tree = [(b"/", nand.FOLDER, 0xFFFF, 0xFFFF, 0)]
     next_cluster = [16]
 
     def add_file(name, data):
@@ -38,17 +39,17 @@ def build_backup(path, files, keys_at_end=True, spare=True):
         for start in range(0, len(data), nand.CLUSTER):
             number = next_cluster[0]
             next_cluster[0] += 1
-            clusters[number] = encrypt(data[start:start + nand.CLUSTER].ljust(nand.CLUSTER, b"\0"))
+            clusters[number] = encrypt(data[start : start + nand.CLUSTER].ljust(nand.CLUSTER, b"\0"))
             if previous is not None:
                 fat[previous] = number
             first = number if first is None else first
             previous = number
         fat[previous] = nand.LAST_CLUSTER
-        tree.append((name.encode(), nand.FILE, first, 0xffff, len(data)))
+        tree.append((name.encode(), nand.FILE, first, 0xFFFF, len(data)))
         return len(tree) - 1
 
     def add_folder(name):
-        tree.append((name.encode(), nand.FOLDER, 0xffff, 0xffff, 0))
+        tree.append((name.encode(), nand.FOLDER, 0xFFFF, 0xFFFF, 0))
         return len(tree) - 1
 
     def link(parent, children):
@@ -63,7 +64,7 @@ def build_backup(path, files, keys_at_end=True, spare=True):
     for full, data in files.items():
         parts = full.split("/")
         for depth in range(len(parts) - 1):
-            key = "/".join(parts[:depth + 1])
+            key = "/".join(parts[: depth + 1])
             if key not in folders:
                 folders[key] = (add_folder(parts[depth]), [])
                 (folders["/".join(parts[:depth])][1] if depth else root_children).append(folders[key][0])
@@ -75,12 +76,12 @@ def build_backup(path, files, keys_at_end=True, spare=True):
 
     block = bytearray(nand.SUPERBLOCK_CLUSTERS * nand.CLUSTER)
     block[0:12] = b"SFFS" + struct.pack(">II", 7, 0)
-    block[nand.FAT_AT:nand.FAT_AT + 2 * nand.CLUSTERS] = struct.pack(f">{nand.CLUSTERS}H", *fat)
+    block[nand.FAT_AT : nand.FAT_AT + 2 * nand.CLUSTERS] = struct.pack(f">{nand.CLUSTERS}H", *fat)
     for i, (name, kind, sub, sibling, size) in enumerate(tree):
         at = nand.FST_AT + i * nand.FST_ENTRY
-        block[at:at + 22] = name.ljust(12, b"\0") + struct.pack(">BBHHI", kind, 0, sub, sibling, size)
+        block[at : at + 22] = name.ljust(12, b"\0") + struct.pack(">BBHHI", kind, 0, sub, sibling, size)
     for i in range(nand.SUPERBLOCK_CLUSTERS):
-        clusters[nand.SUPERBLOCK_FIRST_CLUSTER + i] = bytes(block[i * nand.CLUSTER:(i + 1) * nand.CLUSTER])
+        clusters[nand.SUPERBLOCK_FIRST_CLUSTER + i] = bytes(block[i * nand.CLUSTER : (i + 1) * nand.CLUSTER])
 
     with open(path, "wb") as out:
         page = nand.PAGE_DATA + (nand.PAGE_SPARE if spare else 0)
@@ -88,13 +89,13 @@ def build_backup(path, files, keys_at_end=True, spare=True):
         for number, data in clusters.items():
             out.seek(number * nand.PAGES_PER_CLUSTER * page)
             for p in range(nand.PAGES_PER_CLUSTER):
-                out.write(data[p * nand.PAGE_DATA:(p + 1) * nand.PAGE_DATA])
+                out.write(data[p * nand.PAGE_DATA : (p + 1) * nand.PAGE_DATA])
                 if spare:
                     out.write(bytes(nand.PAGE_SPARE))
         if keys_at_end:
             out.seek(0, os.SEEK_END)
             keys = bytearray(nand.KEYS_BYTES)
-            keys[nand.NAND_KEY_AT:nand.NAND_KEY_AT + 16] = KEY
+            keys[nand.NAND_KEY_AT : nand.NAND_KEY_AT + 16] = KEY
             out.write(bytes(keys))
 
 
@@ -114,7 +115,11 @@ class NandImport(unittest.TestCase):
 
     def test_files_come_back_decrypted(self):
         long = bytes(i % 251 for i in range(40000))  # Three clusters, through the chain.
-        files = {"sys/cert.sys": b"\x00\x01\x00\x01certificates", "title/00000001/data/setting.txt": b"AREA=EUR", "shared2/long": long}
+        files = {
+            "sys/cert.sys": b"\x00\x01\x00\x01certificates",
+            "title/00000001/data/setting.txt": b"AREA=EUR",
+            "shared2/long": long,
+        }
         build_backup(self.folder / "nand.bin", files)
         result = self.run_tool()
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -127,7 +132,7 @@ class NandImport(unittest.TestCase):
         build_backup(self.folder / "nand.bin", {"sys/cert.sys": b"\x00\x01\x00\x01"}, keys_at_end=False, spare=False)
         self.assertIn("no keys", self.run_tool().stderr)
         keys = bytearray(nand.KEYS_BYTES)
-        keys[nand.NAND_KEY_AT:nand.NAND_KEY_AT + 16] = KEY
+        keys[nand.NAND_KEY_AT : nand.NAND_KEY_AT + 16] = KEY
         (self.folder / "keys.bin").write_bytes(bytes(keys))
         result = self.run_tool()
         self.assertEqual(result.returncode, 0, result.stderr)

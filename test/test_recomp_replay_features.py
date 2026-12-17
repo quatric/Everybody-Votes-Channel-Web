@@ -1,4 +1,5 @@
 """Small scenes for what the graphics chip can do, each checked by the pixels it makes."""
+
 import struct
 import tempfile
 import shutil
@@ -7,8 +8,25 @@ from pathlib import Path
 
 from PIL import Image
 
-from test_recomp_replay import (HEIGHT, QUADS, RASTER_COLOR, SCALE, TEXTURE_COLOR, TRIANGLES, WIDTH, ZERO, base_state, bp_command, cp_command, draw,
-                                float_bits, replay, show_frame, vertex, write_dff)
+from test_recomp_replay import (
+    HEIGHT,
+    QUADS,
+    RASTER_COLOR,
+    SCALE,
+    TEXTURE_COLOR,
+    TRIANGLES,
+    WIDTH,
+    ZERO,
+    base_state,
+    bp_command,
+    cp_command,
+    draw,
+    float_bits,
+    replay,
+    show_frame,
+    vertex,
+    write_dff,
+)
 
 COLOR_R0, ALPHA_R0, COLOR_R1, ALPHA_R1, COLOR_R2, ALPHA_R2, COLOR_R3, ALPHA_R3 = range(8)
 TEXTURE_ALPHA, RASTER_ALPHA, COLOR_ONE, COLOR_HALF, KONST = 9, 11, 12, 13, 14
@@ -24,19 +42,53 @@ MATRIX_1 = 1 << 9
 
 
 def color_stage(a=ZERO, b=ZERO, c=ZERO, d=ZERO, bias=0, subtract=0, clamp=1, scale=0, target=0):
-    return d | (c << 4) | (b << 8) | (a << 12) | (bias << 16) | (subtract << 18) | (clamp << 19) | (scale << 20) | (target << 22)
+    return (
+        d
+        | (c << 4)
+        | (b << 8)
+        | (a << 12)
+        | (bias << 16)
+        | (subtract << 18)
+        | (clamp << 19)
+        | (scale << 20)
+        | (target << 22)
+    )
 
 
-def alpha_stage(a=A_ZERO, b=A_ZERO, c=A_ZERO, d=A_ZERO, bias=0, subtract=0, clamp=1, scale=0, target=0, raster_swap=0, texture_swap=0):
-    return (raster_swap | (texture_swap << 2) | (d << 4) | (c << 7) | (b << 10) | (a << 13) | (bias << 16) | (subtract << 18) | (clamp << 19)
-            | (scale << 20) | (target << 22))
+def alpha_stage(
+    a=A_ZERO,
+    b=A_ZERO,
+    c=A_ZERO,
+    d=A_ZERO,
+    bias=0,
+    subtract=0,
+    clamp=1,
+    scale=0,
+    target=0,
+    raster_swap=0,
+    texture_swap=0,
+):
+    return (
+        raster_swap
+        | (texture_swap << 2)
+        | (d << 4)
+        | (c << 7)
+        | (b << 10)
+        | (a << 13)
+        | (bias << 16)
+        | (subtract << 18)
+        | (clamp << 19)
+        | (scale << 20)
+        | (target << 22)
+    )
 
 
 def register(index, red, green, blue, alpha, konst=False):
     """Commands for a color stage register, or a konst color, in 255ths."""
     flag = (1 << 23) if konst else 0
-    return (bp_command(0xe0 + index * 2, (red & 0x7ff) | ((alpha & 0x7ff) << 12) | flag)
-            + bp_command(0xe1 + index * 2, (blue & 0x7ff) | ((green & 0x7ff) << 12) | flag))
+    return bp_command(0xE0 + index * 2, (red & 0x7FF) | ((alpha & 0x7FF) << 12) | flag) + bp_command(
+        0xE1 + index * 2, (blue & 0x7FF) | ((green & 0x7FF) << 12) | flag
+    )
 
 
 def quad(color, left=100, top=100, right=300, bottom=300, alpha=255):
@@ -66,7 +118,9 @@ class Scene(unittest.TestCase):
     def assert_pixel(self, picture, x, y, wanted, tolerance=0):
         found = self.pixel(picture, x, y)
         for channel in range(3):
-            self.assertLessEqual(abs(found[channel] - wanted[channel]), tolerance, f"at {x},{y}: {found} not {wanted}\n{self.log}")
+            self.assertLessEqual(
+                abs(found[channel] - wanted[channel]), tolerance, f"at {x},{y}: {found} not {wanted}\n{self.log}"
+            )
 
 
 class FinalOutput(Scene):
@@ -75,27 +129,27 @@ class FinalOutput(Scene):
         bp = state[0]
         bp[0x00] |= 1 << 10  # Two stages.
         # The first leaves its color in R1, the second moves R2 to R3, with R0 still stale.
-        bp[0xc0] = color_stage(d=RASTER_COLOR, target=1)
-        bp[0xc1] = alpha_stage(d=A_RASTER, target=1)
-        bp[0xc2] = color_stage(d=COLOR_R1, target=3)
-        bp[0xc3] = alpha_stage(d=A_R1, target=3)
+        bp[0xC0] = color_stage(d=RASTER_COLOR, target=1)
+        bp[0xC1] = alpha_stage(d=A_RASTER, target=1)
+        bp[0xC2] = color_stage(d=COLOR_R1, target=3)
+        bp[0xC3] = alpha_stage(d=A_R1, target=3)
         picture = self.picture(state, register(0, 9, 8, 7, 0) + quad((200, 100, 50)))
         self.assert_pixel(picture, 200, 200, (200, 100, 50))
 
     def test_alpha_comes_from_the_last_stages_register(self):
         state = base_state()
         bp = state[0]
-        bp[0xc0] = color_stage(d=COLOR_ONE)
-        bp[0xc1] = alpha_stage(d=A_R2, target=2)  # Alpha goes to R2, leaving R0's 0 behind.
-        bp[0xf3] = (4 << 16) | (7 << 19) | 100  # Passes above 100.
+        bp[0xC0] = color_stage(d=COLOR_ONE)
+        bp[0xC1] = alpha_stage(d=A_R2, target=2)  # Alpha goes to R2, leaving R0's 0 behind.
+        bp[0xF3] = (4 << 16) | (7 << 19) | 100  # Passes above 100.
         picture = self.picture(state, register(0, 0, 0, 0, 0) + register(2, 0, 0, 0, 200) + quad((0, 0, 0)))
         self.assert_pixel(picture, 200, 200, WHITE)
 
     def test_only_the_low_byte_of_an_unclamped_output_counts(self):
         state = base_state()
         bp = state[0]
-        bp[0xc0] = color_stage(a=ZERO, b=KONST, c=COLOR_ONE, d=COLOR_R1, clamp=0)
-        bp[0xf6] = (12 << 4) | (bp[0xf6] & 15)  # K0.
+        bp[0xC0] = color_stage(a=ZERO, b=KONST, c=COLOR_ONE, d=COLOR_R1, clamp=0)
+        bp[0xF6] = (12 << 4) | (bp[0xF6] & 15)  # K0.
         commands = register(1, 200, 50, 100, 255) + register(0, 100, 10, 200, 0, konst=True) + quad((0, 0, 0))
         # Dolphin ends with `prev & 255`, so 300 shows as 44.
         self.assert_pixel(self.picture(state, commands), 200, 200, (44, 60, 44))
@@ -107,8 +161,8 @@ def textured_state():
     bp, cp, xf, xf_registers, _ = state
     bp[0x00] = 1 | (1 << 4)
     bp[0x28] = 1 << 6
-    bp[0xc0] = color_stage(d=TEXTURE_COLOR)
-    bp[0xc1] = alpha_stage(d=A_TEXTURE)
+    bp[0xC0] = color_stage(d=TEXTURE_COLOR)
+    bp[0xC1] = alpha_stage(d=A_TEXTURE)
     bp[0x88] = 7 | (7 << 10) | (4 << 20)
     bp[0x94] = IMAGE_ADDRESS >> 5
     bp[0x30], bp[0x31] = 7, 7
@@ -116,7 +170,7 @@ def textured_state():
     cp[0x50] = 1 << 9
     cp[0x60] = 1
     cp[0x70] = 1 | (4 << 1) | (1 << 21) | (4 << 22)
-    xf_registers[0x3f] = 1
+    xf_registers[0x3F] = 1
     xf_registers[0x40] = 5 << 7
     return state
 
@@ -145,7 +199,7 @@ class TextureOff(Scene):
     def test_alpha_is_white_too(self):
         state = textured_state()
         state[0][0x28] = 0
-        state[0][0xc0] = color_stage(d=TEXTURE_ALPHA)
+        state[0][0xC0] = color_stage(d=TEXTURE_ALPHA)
         self.assert_pixel(self.picture(state, textured_quad()), 200, 200, WHITE)
 
     def test_zero_when_no_coordinates_are_on(self):
@@ -164,16 +218,27 @@ class TextureOff(Scene):
 def flat_quad(color, left, top, right, bottom):
     """A quad of one color from konst 0, in the textured format."""
     konst = register(0, *color, 255, konst=True)
-    return (konst + bp_command(0xf6, (12 << 4) | (1 << 2)) + bp_command(0xc0, color_stage(d=KONST)) + textured_quad(left, top, right, bottom)
-            + bp_command(0xc0, color_stage(d=TEXTURE_COLOR)))
+    return (
+        konst
+        + bp_command(0xF6, (12 << 4) | (1 << 2))
+        + bp_command(0xC0, color_stage(d=KONST))
+        + textured_quad(left, top, right, bottom)
+        + bp_command(0xC0, color_stage(d=TEXTURE_COLOR))
+    )
 
 
 def copy_picture(target, control, width=64, height=64, stride=None, x=0, y=0):
     """Copies a piece of the picture to memory, leaving the copy rectangle whole again for the screen."""
     stride = (width // 4) * 32 if stride is None else stride
-    return (bp_command(0x49, x | (y << 10)) + bp_command(0x4a, (width - 1) | ((height - 1) << 10)) + bp_command(0x4b, target >> 5)
-            + bp_command(0x4d, stride >> 5) + bp_command(0x52, control)
-            + bp_command(0x49, 0) + bp_command(0x4a, (WIDTH - 1) | ((HEIGHT - 1) << 10)))
+    return (
+        bp_command(0x49, x | (y << 10))
+        + bp_command(0x4A, (width - 1) | ((height - 1) << 10))
+        + bp_command(0x4B, target >> 5)
+        + bp_command(0x4D, stride >> 5)
+        + bp_command(0x52, control)
+        + bp_command(0x49, 0)
+        + bp_command(0x4A, (WIDTH - 1) | ((HEIGHT - 1) << 10))
+    )
 
 
 def use_texture(address, width, height, kind):
@@ -190,7 +255,12 @@ class PictureCopies(Scene):
         """Draws, copies, then draws the copy elsewhere, with `between` in the middle."""
         target = self.TARGET if target is None else target
         made = flat_quad(self.RED, 0, 0, 64, 64) + copy_picture(self.TARGET, self.COPY_RGB565)
-        return made + b"".join(between) + (texture or use_texture(target, 64, 64, self.TEXTURE_RGB565)) + textured_quad(200, 200, 300, 300)
+        return (
+            made
+            + b"".join(between)
+            + (texture or use_texture(target, 64, 64, self.TEXTURE_RGB565))
+            + textured_quad(200, 200, 300, 300)
+        )
 
     def assert_copy_shown(self, picture):
         self.assert_pixel(picture, 250, 250, self.RED)
@@ -233,7 +303,7 @@ class PictureCopies(Scene):
         picture = self.picture(textured_state(), commands)
         self.assert_copy_not_shown(picture)
         found = self.pixel(picture, 250, 250)
-        self.assertIn(found, [(0xc8,) * 3, (0xe7,) * 3])  # One byte or the other of 0xc8e7, as intensity.
+        self.assertIn(found, [(0xC8,) * 3, (0xE7,) * 3])  # One byte or the other of 0xc8e7, as intensity.
 
     def test_copies_are_never_cmpr(self):
         commands = self.scene(texture=use_texture(self.TARGET, 64, 64, self.TEXTURE_CMPR))
@@ -243,7 +313,9 @@ class PictureCopies(Scene):
         # 0xc8e7 as RGB5A3 has its top bit set: five bits each of 18, 7 and 7.
         rgb5a3 = 5
         commands = self.scene(texture=use_texture(self.TARGET, 64, 64, rgb5a3))
-        self.assert_pixel(self.picture(textured_state(), commands), 250, 250, (18 * 255 // 31, 7 * 255 // 31, 7 * 255 // 31))
+        self.assert_pixel(
+            self.picture(textured_state(), commands), 250, 250, (18 * 255 // 31, 7 * 255 // 31, 7 * 255 // 31)
+        )
 
     def test_a_copy_landing_on_another_replaces_it(self):
         over = flat_quad(self.GREEN, 0, 0, 64, 64) + copy_picture(self.TARGET + 0x400, self.COPY_RGB565)
@@ -276,13 +348,16 @@ class PictureCopies(Scene):
 
 class Comparisons(Scene):
     """a and b come from registers 1 and 2, c from register 3, and d is black."""
+
     SEEN = (10, 20, 30)
     NONE = (0, 0, 0)
 
     def compared(self, a, b, mode, comparison, alpha_a=0, alpha_b=0):
         state = base_state()
-        state[0][0xc0] = color_stage(a=COLOR_R1, b=COLOR_R2, c=COLOR_R3, bias=BIAS_COMPARE, subtract=comparison, scale=mode)
-        state[0][0xc1] = alpha_stage(d=A_RASTER)
+        state[0][0xC0] = color_stage(
+            a=COLOR_R1, b=COLOR_R2, c=COLOR_R3, bias=BIAS_COMPARE, subtract=comparison, scale=mode
+        )
+        state[0][0xC1] = alpha_stage(d=A_RASTER)
         commands = register(1, *a, alpha_a) + register(2, *b, alpha_b) + register(3, *self.SEEN, 0) + quad((0, 0, 0))
         return self.pixel(self.picture(state, commands), 200, 200)
 
@@ -290,10 +365,10 @@ class Comparisons(Scene):
         """A second stage shows the first stage's alpha, as a color."""
         state = base_state()
         state[0][0x00] |= 1 << 10
-        state[0][0xc0] = color_stage(a=COLOR_R1, b=COLOR_R2, target=3)
-        state[0][0xc1] = alpha_stage(a=A_R1, b=A_R2, c=A_R3, bias=BIAS_COMPARE, subtract=comparison, scale=mode)
-        state[0][0xc2] = color_stage(d=ALPHA_R0)
-        state[0][0xc3] = alpha_stage(d=A_RASTER)
+        state[0][0xC0] = color_stage(a=COLOR_R1, b=COLOR_R2, target=3)
+        state[0][0xC1] = alpha_stage(a=A_R1, b=A_R2, c=A_R3, bias=BIAS_COMPARE, subtract=comparison, scale=mode)
+        state[0][0xC2] = color_stage(d=ALPHA_R0)
+        state[0][0xC3] = alpha_stage(d=A_RASTER)
         commands = register(1, *a, alpha_a) + register(2, *b, alpha_b) + register(3, 0, 0, 0, 77) + quad((0, 0, 0))
         return self.pixel(self.picture(state, commands), 200, 200)[0]
 
@@ -337,7 +412,7 @@ class Comparisons(Scene):
 
     def test_d_is_added_after_comparing(self):
         state = base_state()
-        state[0][0xc0] = color_stage(a=COLOR_ONE, b=ZERO, c=COLOR_R3, d=COLOR_R1, bias=BIAS_COMPARE)
+        state[0][0xC0] = color_stage(a=COLOR_ONE, b=ZERO, c=COLOR_R3, d=COLOR_R1, bias=BIAS_COMPARE)
         commands = register(1, 1, 2, 3, 0) + register(3, *self.SEEN, 0) + quad((0, 0, 0))
         self.assertEqual(self.pixel(self.picture(state, commands), 200, 200), (11, 22, 33))
 
@@ -400,7 +475,9 @@ class Coordinates(Scene):
 
     def normals_quad(self, normal, tangent, binormal, left=100, top=100, right=300, bottom=300):
         corners = [(left, top), (right, top), (right, bottom), (left, bottom)]
-        return draw(QUADS, [struct.pack(">3f3f3f3f2f", x, y, 0, *normal, *tangent, *binormal, 0, 0) for x, y in corners])
+        return draw(
+            QUADS, [struct.pack(">3f3f3f3f2f", x, y, 0, *normal, *tangent, *binormal, 0, 0) for x, y in corners]
+        )
 
     def test_tangent_and_binormal_are_sources(self):
         lines = self.normals_quad((0.1, 0, 0), (0.25, 0, 0), (0.75, 0, 0))
@@ -420,7 +497,7 @@ class Coordinates(Scene):
         bp[0x00] = 2 | (1 << 4)
         bp[0x28] = (1 << 6) | (1 << 3)
         bp[0x32], bp[0x33] = 7, 7
-        xf_registers[0x3f] = 2
+        xf_registers[0x3F] = 2
         xf_registers[0x41] = (1 << 4) | (0 << 12) | (2 << 15)
         for i in (0, 4, 8):
             xf[0x400 + i] = float_bits(1.0)
@@ -430,7 +507,14 @@ class Coordinates(Scene):
 
     def test_emboss_moves_a_coordinate_towards_a_light(self):
         def corners(u):
-            return draw(QUADS, [struct.pack(">3f3f3f3f2f", x, y, 0, 0, 0, 1, 0.4, 0, 0, 0, 1, 0, u, 0) for x, y in [(100, 100), (300, 100), (300, 300), (100, 300)]])
+            return draw(
+                QUADS,
+                [
+                    struct.pack(">3f3f3f3f2f", x, y, 0, 0, 0, 1, 0.4, 0, 0, 0, 1, 0, u, 0)
+                    for x, y in [(100, 100), (300, 100), (300, 300), (100, 300)]
+                ],
+            )
+
         # The light is far to the right, so the tangent's 0.4 adds to the coordinate.
         self.assert_pixel(self.picture(self.emboss_state(1e6), corners(0.3), self.image()), 200, 200, self.GREEN)
         # Now to the left, and it subtracts.
@@ -441,8 +525,17 @@ class Coordinates(Scene):
         state[2][0x600 + 10] = float_bits(1e6)  # Dolphin uses light 0 when the vertices have no normals.
         loaded = self.normals_quad((0, 0, 1), (0.4, 0, 0), (0, 1, 0), 0, 0, 10, 10)
         plain = cp_command(0x50, 1 << 9)
-        vertices = draw(QUADS, [struct.pack(">3f2f", x, y, 0, 0.3, 0) for x, y in [(100, 100), (300, 100), (300, 300), (100, 300)]])
-        self.assert_pixel(self.picture(state, loaded + plain + cp_command(0x70, 1 | (4 << 1) | (1 << 21) | (4 << 22)) + vertices, self.image()), 200, 200, self.GREEN)
+        vertices = draw(
+            QUADS, [struct.pack(">3f2f", x, y, 0, 0.3, 0) for x, y in [(100, 100), (300, 100), (300, 300), (100, 300)]]
+        )
+        self.assert_pixel(
+            self.picture(
+                state, loaded + plain + cp_command(0x70, 1 | (4 << 1) | (1 << 21) | (4 << 22)) + vertices, self.image()
+            ),
+            200,
+            200,
+            self.GREEN,
+        )
 
 
 def uv_quad(u, v=0.5, left=100, top=100, right=300, bottom=300):
@@ -451,6 +544,7 @@ def uv_quad(u, v=0.5, left=100, top=100, right=300, bottom=300):
 
 class Indirect(Scene):
     """Map 0 is half red and half green over 8 texels, moved by bytes read from map 1."""
+
     RED, GREEN = (255, 0, 0), (0, 255, 0)
     OFFSET_ADDRESS = 0x00210000
     TEXTURE_IA8 = 3
@@ -460,7 +554,7 @@ class Indirect(Scene):
         state = textured_state()
         bp = state[0]
         bp[0x00] = 1 | (1 << 4) | (1 << 16)
-        bp[0x06] = (values[0] & 0x7ff) | ((values[1] & 0x7ff) << 11) | ((scale_exponent & 3) << 22)
+        bp[0x06] = (values[0] & 0x7FF) | ((values[1] & 0x7FF) << 11) | ((scale_exponent & 3) << 22)
         bp[0x07] = ((scale_exponent >> 2) & 3) << 22
         bp[0x08] = ((scale_exponent >> 4) & 3) << 22
         bp[0x10] = command
@@ -496,7 +590,9 @@ class Indirect(Scene):
     def test_scaled_kinds_keep_growing_across_the_quad(self):
         state = self.state(MATRIX_1 | (1 << 11), scale_exponent=17)
         # From u 0 to 0.5, 0 to 4 texels, plus half that again, so green begins at u = 2/3 of 0.5.
-        picture = self.picture(state, textured_quad(uv=((0, 0.5), (0.5, 0.5), (0.5, 0.5), (0, 0.5))), self.images(128, 0))
+        picture = self.picture(
+            state, textured_quad(uv=((0, 0.5), (0.5, 0.5), (0.5, 0.5), (0, 0.5))), self.images(128, 0)
+        )
         self.assert_pixel(picture, 225, 200, self.RED)
         self.assert_pixel(picture, 240, 200, self.GREEN)
 
@@ -506,32 +602,34 @@ class Indirect(Scene):
         bp[0x00] |= 1 << 10
         bp[0x28] = (1 << 6) << 12  # Stage 0 has no texture, and stage 1 reads map 0.
         bp[0x11] = 1 << 20  # Adds on to what stage 0 made.
-        bp[0xc0], bp[0xc1] = color_stage(), alpha_stage()
-        bp[0xc2], bp[0xc3] = color_stage(d=TEXTURE_COLOR), alpha_stage()
+        bp[0xC0], bp[0xC1] = color_stage(), alpha_stage()
+        bp[0xC2], bp[0xC3] = color_stage(d=TEXTURE_COLOR), alpha_stage()
         self.assert_pixel(self.picture(state, uv_quad(0.125), self.images(131, 0)), 200, 200, self.GREEN)
 
     def test_adding_on_to_a_plain_stage(self):
         state = textured_state()
         bp = state[0]
-        bp[0x00] |= (1 << 10)
+        bp[0x00] |= 1 << 10
         bp[0x28] = (1 << 6) | (1 << 18)
         bp[0x11] = (1 << 20) | (6 << 13)  # Stage 1 adds nothing of its own to stage 0's coordinate.
-        bp[0xc2], bp[0xc3] = color_stage(d=TEXTURE_COLOR), alpha_stage()
-        self.assert_pixel(self.picture(state, uv_quad(0.625), [(0, IMAGE_ADDRESS, half_and_half())]), 200, 200, self.GREEN)
+        bp[0xC2], bp[0xC3] = color_stage(d=TEXTURE_COLOR), alpha_stage()
+        self.assert_pixel(
+            self.picture(state, uv_quad(0.625), [(0, IMAGE_ADDRESS, half_and_half())]), 200, 200, self.GREEN
+        )
 
     def bump(self, bump_select, form, alpha, intensity=0, raster=5):
         state = self.state((bump_select << 7) | (form << 2))
         state[0][0x28] = raster << 7
-        state[0][0xc0] = color_stage(d=RASTER_COLOR)
+        state[0][0xC0] = color_stage(d=RASTER_COLOR)
         return self.picture(state, uv_quad(0.25), self.images(alpha, intensity))
 
     def test_bump_alpha_takes_the_fetchs_bits(self):
         self.assert_pixel(self.bump(1, 0, 0x85), 200, 200, (0x80, 0x80, 0x80))
-        self.assert_pixel(self.bump(1, 3, 0x15), 200, 200, (0xa8, 0xa8, 0xa8))
-        self.assert_pixel(self.bump(2, 1, 0, intensity=0b101), 200, 200, (0xa0, 0xa0, 0xa0))
+        self.assert_pixel(self.bump(1, 3, 0x15), 200, 200, (0xA8, 0xA8, 0xA8))
+        self.assert_pixel(self.bump(2, 1, 0, intensity=0b101), 200, 200, (0xA0, 0xA0, 0xA0))
 
     def test_normalized_bump_alpha_fills_the_low_bits(self):
-        self.assert_pixel(self.bump(1, 0, 0xff, raster=6), 200, 200, WHITE)
+        self.assert_pixel(self.bump(1, 0, 0xFF, raster=6), 200, 200, WHITE)
         self.assert_pixel(self.bump(1, 0, 0x85, raster=6), 200, 200, (0x84, 0x84, 0x84))
 
 
@@ -545,18 +643,23 @@ class Vertices(Scene):
         cp, xf_registers = state[1], state[3]
         cp[0x50] = (1 << 9) | (normal_kind << 11)
         cp[0x70] = 1 | (4 << 1) | (4 << 10) | (1 << 21) | (4 << 22) | a_extra
-        cp[0xa1] = self.ARRAY
-        cp[0xb1] = 36
+        cp[0xA1] = self.ARRAY
+        cp[0xB1] = 36
         xf_registers[0x40] = control
         return state
 
     def indexed(self, *indices):
         corners = [(100, 100), (300, 100), (300, 300), (100, 300)]
-        return draw(QUADS, [struct.pack(">3f", x, y, 0) + bytes(indices) + struct.pack(">2f", 0, 0) for x, y in corners])
+        return draw(
+            QUADS, [struct.pack(">3f", x, y, 0) + bytes(indices) + struct.pack(">2f", 0, 0) for x, y in corners]
+        )
 
     def updates(self):
         rows = [[0.25] * 9, [0.75] * 9]
-        return [(0, IMAGE_ADDRESS, half_and_half()), (0, self.ARRAY, b"".join(struct.pack(">9f", *row) for row in rows))]
+        return [
+            (0, IMAGE_ADDRESS, half_and_half()),
+            (0, self.ARRAY, b"".join(struct.pack(">9f", *row) for row in rows)),
+        ]
 
     def test_three_indexes_read_one_normal_each(self):
         three = (1 << 9) | (1 << 31)
@@ -571,23 +674,27 @@ class Vertices(Scene):
     def test_three_indexes_keep_the_vertex_size(self):
         state = self.normals_state((3 << 7) | INPUT_XYZ, (1 << 9) | (1 << 31))
         corners = [(350, 100), (500, 100), (500, 300), (350, 300)]
-        second = draw(QUADS, [struct.pack(">3f", x, y, 0) + bytes([0, 1, 0]) + struct.pack(">2f", 0, 0) for x, y in corners])
+        second = draw(
+            QUADS, [struct.pack(">3f", x, y, 0) + bytes([0, 1, 0]) + struct.pack(">2f", 0, 0) for x, y in corners]
+        )
         picture = self.picture(state, self.indexed(0, 1, 0) + second, self.updates())
         self.assert_pixel(picture, 420, 200, self.GREEN)
 
     def test_one_index_reads_all_three_together(self):
         state = self.normals_state((3 << 7) | INPUT_XYZ, 1 << 9)
         corners = [(100, 100), (300, 100), (300, 300), (100, 300)]
-        commands = draw(QUADS, [struct.pack(">3f", x, y, 0) + bytes([1]) + struct.pack(">2f", 0, 0) for x, y in corners])
+        commands = draw(
+            QUADS, [struct.pack(">3f", x, y, 0) + bytes([1]) + struct.pack(">2f", 0, 0) for x, y in corners]
+        )
         self.assert_pixel(self.picture(state, commands, self.updates()), 200, 200, self.GREEN)
 
     def test_a_null_position_index_leaves_the_vertex_out(self):
-        for index_size, null in ((1, 0xff), (2, 0xffff)):
+        for index_size, null in ((1, 0xFF), (2, 0xFFFF)):
             state = base_state()
             cp = state[1]
             cp[0x50] = (index_size + 1 << 9) | (1 << 13)
-            cp[0xa0] = self.ARRAY
-            cp[0xb0] = 12
+            cp[0xA0] = self.ARRAY
+            cp[0xB0] = 12
             points = [(100, 100), (300, 100), (100, 300), (320, 100), (500, 100), (320, 300)]
             array = b"".join(struct.pack(">fff", x, y, 0) for x, y in points)
             indices = [0, 1, null, 2, 3, 4, 5]
@@ -600,14 +707,14 @@ class Vertices(Scene):
         """Vertices lit by a light straight ahead, shown through a stage reading the color."""
         state = base_state()
         cp, xf, xf_registers = state[1], state[2], state[3]
-        xf_registers[0x0a] = 0x000000ff
-        xf_registers[0x0c] = 0xffffffff
-        xf_registers[0x0e] = 2 | (1 << 2) | (2 << 7)  # Lit by light 0, facing it counts.
+        xf_registers[0x0A] = 0x000000FF
+        xf_registers[0x0C] = 0xFFFFFFFF
+        xf_registers[0x0E] = 2 | (1 << 2) | (2 << 7)  # Lit by light 0, facing it counts.
         xf_registers[0x10] = 1
         for i in (0, 4, 8):
             xf[0x400 + i] = float_bits(1.0)
-        xf[0x603] = 0xff0000ff
-        xf[0x60c] = float_bits(1e6)
+        xf[0x603] = 0xFF0000FF
+        xf[0x60C] = float_bits(1e6)
         cp[0x50] = (1 << 9) | (1 << 11)
         cp[0x70] = 1 | (4 << 1) | (4 << 10)
         return state
@@ -621,10 +728,20 @@ class Vertices(Scene):
         no_normals = cp_command(0x50, 1 << 9)
         first = self.normal_vertices([away, away, away, ahead])
         # Only the last vertex of the draw before counts.
-        picture = self.picture(self.lit_state(True), first + no_normals + draw(QUADS, [struct.pack(">3f", x, y, 0) for x, y in [(100, 100), (300, 100), (300, 300), (100, 300)]]))
+        picture = self.picture(
+            self.lit_state(True),
+            first
+            + no_normals
+            + draw(QUADS, [struct.pack(">3f", x, y, 0) for x, y in [(100, 100), (300, 100), (300, 300), (100, 300)]]),
+        )
         self.assert_pixel(picture, 200, 200, (255, 0, 0))
         first = self.normal_vertices([ahead, ahead, ahead, away])
-        picture = self.picture(self.lit_state(True), first + no_normals + draw(QUADS, [struct.pack(">3f", x, y, 0) for x, y in [(100, 100), (300, 100), (300, 300), (100, 300)]]))
+        picture = self.picture(
+            self.lit_state(True),
+            first
+            + no_normals
+            + draw(QUADS, [struct.pack(">3f", x, y, 0) for x, y in [(100, 100), (300, 100), (300, 300), (100, 300)]]),
+        )
         self.assert_pixel(picture, 200, 200, (0, 0, 0))
 
     def test_a_short_draw_still_leaves_its_normal(self):
@@ -638,12 +755,15 @@ class Vertices(Scene):
         state = self.normals_state((1 << 7) | INPUT_XYZ, 0, normal_kind=1)
         state[1][0x70] = 1 | (4 << 1) | (0 << 10) | (1 << 21) | (4 << 22)  # Bytes, unsigned.
         corners = [(100, 100), (300, 100), (300, 300), (100, 300)]
-        commands = draw(QUADS, [struct.pack(">3f", x, y, 0) + bytes([96, 0, 0]) + struct.pack(">2f", 0, 0) for x, y in corners])
+        commands = draw(
+            QUADS, [struct.pack(">3f", x, y, 0) + bytes([96, 0, 0]) + struct.pack(">2f", 0, 0) for x, y in corners]
+        )
         self.assert_pixel(self.picture(state, commands, self.updates()), 200, 200, self.GREEN)
 
 
 class Sampling(Scene):
     """An 8x8 image whose smaller versions each have their own color."""
+
     LEVELS = [(248, 0, 0), (0, 252, 0), (0, 0, 248), (248, 252, 248)]
     SHOWN = [(255, 0, 0), (0, 255, 0), (0, 0, 255), WHITE]
     MIP_NEAREST, MIP_LINEAR = 1 << 5, 2 << 5
@@ -656,12 +776,21 @@ class Sampling(Scene):
         return state
 
     def image(self):
-        data = solid_image(self.LEVELS[0], 8, 8) + solid_image(self.LEVELS[1], 4, 4) + solid_image(self.LEVELS[2], 2, 2) + solid_image(self.LEVELS[3], 1, 1)
+        data = (
+            solid_image(self.LEVELS[0], 8, 8)
+            + solid_image(self.LEVELS[1], 4, 4)
+            + solid_image(self.LEVELS[2], 2, 2)
+            + solid_image(self.LEVELS[3], 1, 1)
+        )
         return [(0, IMAGE_ADDRESS, data)]
 
     def shown(self, state, width):
         """A square `width` of the Wii's pixels across, or twice that of the picture's."""
-        return self.pixel(self.picture(state, textured_quad(100, 100, 100 + width, 100 + width), self.image()), 100 + width / 2, 100 + width / 2)
+        return self.pixel(
+            self.picture(state, textured_quad(100, 100, 100 + width, 100 + width), self.image()),
+            100 + width / 2,
+            100 + width / 2,
+        )
 
     def test_stored_levels_are_read(self):
         state = self.state(self.MIP_NEAREST)
@@ -673,7 +802,7 @@ class Sampling(Scene):
         """I8 tiles are 8 by 4, so a 4x4 or 2x2 level still takes 32 bytes."""
         state = self.state(self.MIP_NEAREST)
         state[0][0x88] = 7 | (7 << 10) | (1 << 20)
-        data = bytes([0x20]) * 64 + bytes([0x80]) * 32 + bytes([0xf0]) * 32
+        data = bytes([0x20]) * 64 + bytes([0x80]) * 32 + bytes([0xF0]) * 32
         picture = self.picture(state, textured_quad(100, 100, 101, 101), [(0, IMAGE_ADDRESS, data)])
         self.assertEqual(self.pixel(picture, 100.5, 100.5), (240, 240, 240))
 
@@ -740,21 +869,24 @@ class Sampling(Scene):
 def fog_value(value):
     """A float as fog's registers hold it, with 11 bits of fraction."""
     bits = float_bits(value)
-    return ((bits >> 31) << 19) | (((bits >> 23) & 255) << 11) | ((bits >> 12) & 0x7ff)
+    return ((bits >> 31) << 19) | (((bits >> 23) & 255) << 11) | ((bits >> 12) & 0x7FF)
 
 
 class Fog(Scene):
     """A white quad at depth 0.5, so 2**23 of the 24-bit range."""
+
     LINEAR, EXP, BACKWARD_EXP2 = 2, 4, 7
     ORTHOGRAPHIC = 1 << 20
 
     def fogged(self, a, c, kind=LINEAR, color=(0, 0, 0), orthographic=True, magnitude=0, shift=0, more=None, x=200):
         state = base_state()
         bp = state[0]
-        bp[0xee] = a if isinstance(a, int) else fog_value(a)
-        bp[0xef], bp[0xf0] = magnitude, shift
-        bp[0xf1] = (c if isinstance(c, int) else fog_value(c)) | (self.ORTHOGRAPHIC if orthographic else 0) | (kind << 21)
-        bp[0xf2] = (color[0] << 16) | (color[1] << 8) | color[2]
+        bp[0xEE] = a if isinstance(a, int) else fog_value(a)
+        bp[0xEF], bp[0xF0] = magnitude, shift
+        bp[0xF1] = (
+            (c if isinstance(c, int) else fog_value(c)) | (self.ORTHOGRAPHIC if orthographic else 0) | (kind << 21)
+        )
+        bp[0xF2] = (color[0] << 16) | (color[1] << 8) | color[2]
         if more:
             more(bp)
         return self.pixel(self.picture(state, quad(WHITE, 20, 100, 620, 300)), x, 200)
@@ -783,9 +915,10 @@ class Fog(Scene):
 
     def test_range_adds_distance_toward_the_sides(self):
         def ranged(bp):
-            bp[0xe8] = (342 + 320) | (1 << 10)
+            bp[0xE8] = (342 + 320) | (1 << 10)
             for i in range(5):
-                bp[0xe9 + i] = 256 | (256 << 12)  # Every value is 4.
+                bp[0xE9 + i] = 256 | (256 << 12)  # Every value is 4.
+
         self.assertEqual(self.fogged(1.0, 0.25, more=ranged, x=320), (191, 191, 191))
         offset = ((64 * SCALE + 0.5) / SCALE - 320) / 320
         fog = 0.5 * (offset * offset + 16) ** 0.5 / 4 - 0.25
@@ -796,6 +929,7 @@ class Fog(Scene):
 class LogicOps(Scene):
     """A red quad over a blue one, through each logic operation. The blue is drawn, as clears
     can come out a level high on some chips."""
+
     CLEAR, AND, COPY, NOOP, INVERT, COPY_INVERTED, SET = 0, 1, 3, 5, 10, 12, 15
     BLUE, RED = (10, 20, 200), (200, 30, 60)
 
@@ -820,7 +954,7 @@ class LogicOps(Scene):
 
 
 class LinesAndPoints(Scene):
-    LINES, LINE_STRIP, POINTS = 0xa8, 0xb0, 0xb8
+    LINES, LINE_STRIP, POINTS = 0xA8, 0xB0, 0xB8
     BLUE, RED = (10, 20, 200), (200, 30, 60)
 
     def drawn(self, kind, points, line=36, point=0, more=None):
@@ -840,11 +974,19 @@ class LinesAndPoints(Scene):
 
     def test_a_wide_line_is_widened_up_and_down(self):
         picture = self.drawn(self.LINES, [(100, 200), (300, 200)])
-        self.assert_drawn(picture, [(200, 197), (200, 202.5), (100.5, 200), (299.5, 200)], [(200, 196.5), (200, 203.5), (99.5, 200), (300.5, 200)])
+        self.assert_drawn(
+            picture,
+            [(200, 197), (200, 202.5), (100.5, 200), (299.5, 200)],
+            [(200, 196.5), (200, 203.5), (99.5, 200), (300.5, 200)],
+        )
 
     def test_a_tall_line_is_widened_sideways(self):
         picture = self.drawn(self.LINES, [(200, 100), (200, 300)])
-        self.assert_drawn(picture, [(197, 200), (202.5, 200), (200, 100.5), (200, 299.5)], [(196.5, 200), (203.5, 200), (200, 99.5), (200, 300.5)])
+        self.assert_drawn(
+            picture,
+            [(197, 200), (202.5, 200), (200, 100.5), (200, 299.5)],
+            [(196.5, 200), (203.5, 200), (200, 99.5), (200, 300.5)],
+        )
 
     def test_a_slanted_line_has_square_ends(self):
         # More wide than tall, so its ends are cut straight up and down.
@@ -857,11 +999,16 @@ class LinesAndPoints(Scene):
 
     def test_points_are_squares(self):
         picture = self.drawn(self.POINTS, [(200, 200), (400, 300)], point=60)
-        self.assert_drawn(picture, [(195.5, 195.5), (204.5, 204.5), (400, 300)], [(194.5, 200), (205.5, 200), (200, 205.5), (300, 250)])
+        self.assert_drawn(
+            picture,
+            [(195.5, 195.5), (204.5, 204.5), (400, 300)],
+            [(194.5, 200), (205.5, 200), (200, 205.5), (300, 250)],
+        )
 
     def test_culling_leaves_them_alone(self):
         def cull_all(state):
             state[0][0x00] |= 3 << 14
+
         picture = self.drawn(self.LINES, [(100, 200), (300, 200)], more=cull_all)
         self.assert_pixel(picture, 200, 200, self.RED)
 
@@ -869,45 +1016,53 @@ class LinesAndPoints(Scene):
         def offsets(state):
             state[0][0x22] |= 1 << 16
             state[0][0x30] |= 1 << 18
+
         self.drawn(self.LINES, [(100, 200), (300, 200)], more=offsets)
         self.assertIn("line texture offset", self.log)
 
 
 def xf_command(address, *values):
-    return bytes([0x10]) + struct.pack(">I", ((len(values) - 1) << 16) | address) + b"".join(struct.pack(">I", v) for v in values)
+    return (
+        bytes([0x10])
+        + struct.pack(">I", ((len(values) - 1) << 16) | address)
+        + b"".join(struct.pack(">I", v) for v in values)
+    )
 
 
 class DepthRange(Scene):
     """Quads sit at the middle of the chip's z, -0.5 of -1 to 0."""
+
     RED, GREEN = (200, 30, 60), (20, 180, 40)
     HALF = 1 << 23
 
     def depth_range(self, z_range, far):
-        return xf_command(0x101c, float_bits(z_range)) + xf_command(0x101f, float_bits(far))
+        return xf_command(0x101C, float_bits(z_range)) + xf_command(0x101F, float_bits(far))
 
     def test_range_moves_what_fog_sees(self):
         state = base_state()
         bp, xf_registers = state[0], state[3]
-        xf_registers[0x1c] = xf_registers[0x1f] = float_bits(self.HALF)  # 0 to a half, so the quad is at a quarter.
-        bp[0xee], bp[0xf1] = fog_value(1.0), fog_value(0.0) | (1 << 20) | (2 << 21)
+        xf_registers[0x1C] = xf_registers[0x1F] = float_bits(self.HALF)  # 0 to a half, so the quad is at a quarter.
+        bp[0xEE], bp[0xF1] = fog_value(1.0), fog_value(0.0) | (1 << 20) | (2 << 21)
         self.assert_pixel(self.picture(state, quad(WHITE)), 200, 200, (191, 191, 191))
 
     def scene(self, z_range, far):
         state = base_state()
         state[0][0x40] = 1 | (1 << 1) | (1 << 4)  # Passes when less, and writes.
-        return self.picture(state, quad(self.RED) + self.depth_range(z_range, far) + quad(self.GREEN, 150, 150, 350, 350))
+        return self.picture(
+            state, quad(self.RED) + self.depth_range(z_range, far) + quad(self.GREEN, 150, 150, 350, 350)
+        )
 
     def test_a_nearer_range_passes(self):
         picture = self.scene(self.HALF, self.HALF)  # A quarter, in front of a half.
         self.assert_pixel(picture, 200, 200, self.GREEN)
 
     def test_a_farther_range_fails(self):
-        picture = self.scene(self.HALF, 0xffffff)  # From a half to all the way, so three quarters.
+        picture = self.scene(self.HALF, 0xFFFFFF)  # From a half to all the way, so three quarters.
         self.assert_pixel(picture, 200, 200, self.RED)
         self.assert_pixel(picture, 320, 320, self.GREEN)
 
     def test_past_the_buffer_is_named(self):
-        self.scene(self.HALF, 2.0 * 0xffffff)
+        self.scene(self.HALF, 2.0 * 0xFFFFFF)
         self.assertIn("viewport depth past the depth buffer", self.log)
 
     def depth_through(self, *betweens):
@@ -918,7 +1073,12 @@ class DepthRange(Scene):
         state[0][0x40] = 1 | (1 << 1) | (1 << 4)  # So the player's opening clear clears depth too.
         tested = bp_command(0x40, 1 | (1 << 1) | (1 << 4))
         near = tested + quad(self.RED)  # In front, at a quarter.
-        far = tested + self.depth_range(self.HALF, 0xffffff) + quad(self.GREEN, 150, 150, 350, 350) + self.depth_range(self.HALF, self.HALF)
+        far = (
+            tested
+            + self.depth_range(self.HALF, 0xFFFFFF)
+            + quad(self.GREEN, 150, 150, 350, 350)
+            + self.depth_range(self.HALF, self.HALF)
+        )
         recording, out = self.folder / "scene.dff", self.folder / "frames"
         write_dff(recording, state, [(near + betweens[i % len(betweens)] + far + show_frame(), []) for i in range(4)])
         result = replay(recording, out)
@@ -945,6 +1105,7 @@ class DepthRange(Scene):
 
 class KeptDrawState(Scene):
     """A draw keeps what the last one worked out from the registers until one is written."""
+
     RED, GREEN = (200, 30, 60), (20, 180, 40)
 
     def test_a_new_matrix_moves_the_next_draw(self):
@@ -956,28 +1117,39 @@ class KeptDrawState(Scene):
 
     def test_a_new_stage_color_reaches_the_next_draw(self):
         state = base_state()
-        state[0][0xc0] = color_stage(d=COLOR_R1)  # The stage gives register 1, not the vertex color.
-        picture = self.picture(state, register(1, *self.RED, 255) + quad(WHITE) + register(1, *self.GREEN, 255) + quad(WHITE, 400, 100, 600, 300))
+        state[0][0xC0] = color_stage(d=COLOR_R1)  # The stage gives register 1, not the vertex color.
+        picture = self.picture(
+            state,
+            register(1, *self.RED, 255) + quad(WHITE) + register(1, *self.GREEN, 255) + quad(WHITE, 400, 100, 600, 300),
+        )
         self.assert_pixel(picture, 200, 200, self.RED)
         self.assert_pixel(picture, 500, 200, self.GREEN)
 
 
 class CoveredPasses(Scene):
     """A pass whose first draw covers all of its area starts without loading what was there."""
+
     RED, GREEN = (200, 30, 60), (20, 180, 40)
     ORIGIN = 342
 
     def scissor(self, left, top, right, bottom):
         o = self.ORIGIN
-        return bp_command(0x20, (o + top) | ((o + left) << 12)) + bp_command(0x21, (o + bottom - 1) | ((o + right - 1) << 12))
+        return bp_command(0x20, (o + top) | ((o + left) << 12)) + bp_command(
+            0x21, (o + bottom - 1) | ((o + right - 1) << 12)
+        )
 
     def scene(self, green_right):
         # Red everywhere, a copy to end the pass, then green over a scissored square.
         state = base_state()
         state[0][0x41] = 0x18  # Color and alpha written, nothing blended.
         whole = self.scissor(0, 0, 640, 456)
-        commands = (quad(self.RED, 0, 0, 640, 456) + copy_picture(0x00300000, 0, width=8, height=8, stride=64)
-                    + self.scissor(100, 100, 300, 300) + quad(self.GREEN, 100, 100, green_right, 300) + whole)
+        commands = (
+            quad(self.RED, 0, 0, 640, 456)
+            + copy_picture(0x00300000, 0, width=8, height=8, stride=64)
+            + self.scissor(100, 100, 300, 300)
+            + quad(self.GREEN, 100, 100, green_right, 300)
+            + whole
+        )
         return self.picture(state, commands)
 
     def test_a_covering_draw_replaces_the_area(self):
@@ -993,20 +1165,33 @@ class CoveredPasses(Scene):
 
 class DestinationAlpha(Scene):
     """Draws into the corner, copies it with its alpha, and shows that alpha as gray."""
+
     TARGET = 0x00300000
     RGB8, RGBA6 = 0, 1
     COPY_RGBA8, TEXTURE_RGBA8 = 12 << 3, 6
 
     def drawn(self, color, alpha, blend=0x18, constant=None):
         settings = bp_command(0x41, blend) + bp_command(0x42, (1 << 8) | constant if constant is not None else 0)
-        return (settings + bp_command(0xc0, color_stage(d=COLOR_R1)) + bp_command(0xc1, alpha_stage(d=A_R1)) + register(1, *color, alpha)
-                + textured_quad(0, 0, 64, 64))
+        return (
+            settings
+            + bp_command(0xC0, color_stage(d=COLOR_R1))
+            + bp_command(0xC1, alpha_stage(d=A_R1))
+            + register(1, *color, alpha)
+            + textured_quad(0, 0, 64, 64)
+        )
 
     def alpha_seen(self, pixel_format, *draws):
         state = textured_state()
         state[0][0x43] = pixel_format
-        shown = (bp_command(0x41, 0x18) + bp_command(0x42, 0) + copy_picture(self.TARGET, self.COPY_RGBA8, stride=1024) + bp_command(0xc0, color_stage(d=TEXTURE_ALPHA))
-                 + bp_command(0xc1, alpha_stage(d=A_TEXTURE)) + use_texture(self.TARGET, 64, 64, self.TEXTURE_RGBA8) + textured_quad(200, 200, 300, 300))
+        shown = (
+            bp_command(0x41, 0x18)
+            + bp_command(0x42, 0)
+            + copy_picture(self.TARGET, self.COPY_RGBA8, stride=1024)
+            + bp_command(0xC0, color_stage(d=TEXTURE_ALPHA))
+            + bp_command(0xC1, alpha_stage(d=A_TEXTURE))
+            + use_texture(self.TARGET, 64, 64, self.TEXTURE_RGBA8)
+            + textured_quad(200, 200, 300, 300)
+        )
         picture = self.picture(state, b"".join(draws) + shown)
         self.corner = self.pixel(picture, 30, 30)
         return self.pixel(picture, 250, 250)[0]
@@ -1023,18 +1208,27 @@ class DestinationAlpha(Scene):
     def test_without_alpha_target_alpha_blends_as_one(self):
         # Alpha 0 kept while the format had it, then red blended by the target's alpha.
         source_target_alpha = 1 | (6 << 8) | (0 << 5) | 0x18
-        self.alpha_seen(self.RGBA6, self.drawn((10, 20, 200), 0), bp_command(0x43, self.RGB8), self.drawn((200, 30, 60), 255, blend=source_target_alpha))
+        self.alpha_seen(
+            self.RGBA6,
+            self.drawn((10, 20, 200), 0),
+            bp_command(0x43, self.RGB8),
+            self.drawn((200, 30, 60), 255, blend=source_target_alpha),
+        )
         self.assertEqual(self.corner, (200, 30, 60))
 
     def test_subtracting_leaves_a_constant_alpha_alone(self):
         subtract = 1 | (1 << 11) | 0x18
-        seen = self.alpha_seen(self.RGBA6, self.drawn((200, 30, 60), 200), self.drawn((10, 10, 10), 0, blend=subtract, constant=50))
+        seen = self.alpha_seen(
+            self.RGBA6, self.drawn((200, 30, 60), 200), self.drawn((10, 10, 10), 0, blend=subtract, constant=50)
+        )
         self.assertEqual(seen, 50)
         self.assertEqual(self.corner, (190, 20, 50))
 
     def test_a_no_op_still_writes_a_constant_alpha(self):
         no_op = 2 | (5 << 12) | 0x18
-        seen = self.alpha_seen(self.RGBA6, self.drawn((200, 30, 60), 200), self.drawn((10, 10, 10), 0, blend=no_op, constant=50))
+        seen = self.alpha_seen(
+            self.RGBA6, self.drawn((200, 30, 60), 200), self.drawn((10, 10, 10), 0, blend=no_op, constant=50)
+        )
         self.assertEqual(seen, 50)
         self.assertEqual(self.corner, (200, 30, 60))
 

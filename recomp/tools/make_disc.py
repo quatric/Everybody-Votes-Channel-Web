@@ -21,6 +21,7 @@ A GameCube disc has no partitions, no unencrypted area apart from its data, and 
 ticket or TMD: its files are one partition at their own disc offsets, and its ID (in
 boot.bin, at disc offset 0) is what tells the console it's a GameCube disc.
 """
+
 import argparse
 import os
 import struct
@@ -38,7 +39,7 @@ TAIL = {NATIVE, SHADERS}  # Written last, as they change with each build.
 ALIGN = 32
 BOOT_DOL_OFFSET, BOOT_FST_OFFSET = 0x420, 0x424
 BI2_AT, APPLOADER_AT = 0x440, 0x2440
-REGION_AT = 0x4e000  # The region setting in the disc's unencrypted area.
+REGION_AT = 0x4E000  # The region setting in the disc's unencrypted area.
 PLATFORMS = {"darwin-x86_64", "darwin-arm64", "linux-aarch64", "linux-x86_64", "windows-x86_64"}
 
 
@@ -53,16 +54,21 @@ def partition_files(extracted):
     boot = (system / "boot.bin").read_bytes()
     table = (system / "fst.bin").read_bytes()
     shift = 0 if discs.is_gamecube(boot) else 2
-    found = [(0, system / "boot.bin"), (BI2_AT, system / "bi2.bin"), (APPLOADER_AT, system / "apploader.img"),
-             (word(boot, BOOT_DOL_OFFSET) << shift, system / "main.dol"), (word(boot, BOOT_FST_OFFSET) << shift, system / "fst.bin")]
+    found = [
+        (0, system / "boot.bin"),
+        (BI2_AT, system / "bi2.bin"),
+        (APPLOADER_AT, system / "apploader.img"),
+        (word(boot, BOOT_DOL_OFFSET) << shift, system / "main.dol"),
+        (word(boot, BOOT_FST_OFFSET) << shift, system / "fst.bin"),
+    ]
     total = word(table, 8)
-    names = table[total * 12:]
+    names = table[total * 12 :]
 
     def walk(index, end, folder):
         while index < end:
-            entry = table[index * 12:index * 12 + 12]
-            name_at = word(entry, 0) & 0xffffff
-            name = names[name_at:names.index(b"\0", name_at)].decode("latin-1")
+            entry = table[index * 12 : index * 12 + 12]
+            name_at = word(entry, 0) & 0xFFFFFF
+            name = names[name_at : names.index(b"\0", name_at)].decode("latin-1")
             if entry[0]:
                 index = walk(index + 1, word(entry, 8), folder / name)
             else:
@@ -78,7 +84,9 @@ def check_no_overlap(entries):
     last_end, last_name = 0, None
     for offset, path in entries:
         if offset < last_end:
-            raise SystemExit(f"{path.name} at {offset:#x} overlaps {last_name}: the extracted disc isn't what its file table says")
+            raise SystemExit(
+                f"{path.name} at {offset:#x} overlaps {last_name}: the extracted disc isn't what its file table says"
+            )
         last_end, last_name = offset + path.stat().st_size, path.name
 
 
@@ -89,8 +97,11 @@ def write_image(extracted, output, natives, shaders=None):
     pieces = [(PARTITION, offset, path, path.name) for offset, path in files]
     if not discs.is_gamecube_folder(extracted):
         pieces += [(RAW, 0, disc / "header.bin", "header.bin"), (RAW, REGION_AT, disc / "region.bin", "region.bin")]
-        pieces += [(TICKET, 0, extracted / "ticket.bin", "ticket.bin"), (TMD, 0, extracted / "tmd.bin", "tmd.bin"),
-                   (CERTIFICATES, 0, extracted / "cert.bin", "cert.bin")]
+        pieces += [
+            (TICKET, 0, extracted / "ticket.bin", "ticket.bin"),
+            (TMD, 0, extracted / "tmd.bin", "tmd.bin"),
+            (CERTIFICATES, 0, extracted / "cert.bin", "cert.bin"),
+        ]
     pieces += [(NATIVE, 0, Path(library), platform) for platform, library in natives]
     pieces += [(SHADERS, 0, Path(shaders), "shaders")] if shaders else []
     missing = [str(path) for _, _, path, _ in pieces if not path.is_file()]
@@ -138,7 +149,10 @@ def replace_native(image, natives, shaders=None):
     with open(image, "r+b") as out:
         out.truncate(first)
         out.seek(first)
-        table = [ENTRY.pack(kind, 0, disc_offset, at, size, name.encode("utf-8")[:31]) for kind, disc_offset, at, size, name in kept]
+        table = [
+            ENTRY.pack(kind, 0, disc_offset, at, size, name.encode("utf-8")[:31])
+            for kind, disc_offset, at, size, name in kept
+        ]
         for kind, name, data in tail:
             out.write(bytes(-out.tell() % ALIGN))
             at = out.tell()
@@ -172,7 +186,10 @@ def read_table(path):
             raise SystemExit(f"{path} isn't a recompiled disc image of version {VERSION}")
         image.seek(table_at)
         rows = [ENTRY.unpack(image.read(ENTRY.size)) for _ in range(count)]
-    return [(kind, disc_offset, at, size, name.rstrip(b"\0").decode("utf-8")) for kind, _, disc_offset, at, size, name in rows]
+    return [
+        (kind, disc_offset, at, size, name.rstrip(b"\0").decode("utf-8"))
+        for kind, _, disc_offset, at, size, name in rows
+    ]
 
 
 def main():

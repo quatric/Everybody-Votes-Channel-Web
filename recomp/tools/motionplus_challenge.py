@@ -10,10 +10,15 @@ y1 squared is x times v, all modulo n. n and the square root of v are Dolphin's
 number below n, so the answers never change, and Python's whole numbers work them out
 here instead of a big-number library in the runtime.
 """
-N = int("67614561104116375676885818084175632651294951727285593632649596941616763967271774525888270484"
-        "88546653264235848263182009106217734439508352645687684489830161")
-SQRT_V = int("22331959796794118515742337844101477131884013381589363004659408068948154670914705521646304758"
-             "02483462872732436570235909421331424649287229820640697259759264")
+
+N = int(
+    "67614561104116375676885818084175632651294951727285593632649596941616763967271774525888270484"
+    "88546653264235848263182009106217734439508352645687684489830161"
+)
+SQRT_V = int(
+    "22331959796794118515742337844101477131884013381589363004659408068948154670914705521646304758"
+    "02483462872732436570235909421331424649287229820640697259759264"
+)
 START = int.from_bytes(b"WII RECOMP PLAYS IT NATIVELY.", "big")
 BYTES = 64
 
@@ -25,12 +30,17 @@ def answers():
 
 
 def header():
-    lines = ["// Written by recomp/tools/motionplus_challenge.py: the simulated MotionPlus's answers to",
-             "// the check games run on it. Don't edit by hand.", "#pragma once", "#include <stdint.h>", ""]
+    lines = [
+        "// Written by recomp/tools/motionplus_challenge.py: the simulated MotionPlus's answers to",
+        "// the check games run on it. Don't edit by hand.",
+        "#pragma once",
+        "#include <stdint.h>",
+        "",
+    ]
     for name, data in answers().items():
         lines.append(f"static const uint8_t MOTIONPLUS_{name.upper()}[{BYTES}] = {{")
         for row in range(0, BYTES, 16):
-            lines.append("  " + ", ".join(f"0x{byte:02x}" for byte in data[row:row + 16]) + ",")
+            lines.append("  " + ", ".join(f"0x{byte:02x}" for byte in data[row : row + 16]) + ",")
         lines.append("};")
     return "\n".join(lines) + "\n"
 

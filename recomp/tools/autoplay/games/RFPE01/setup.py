@@ -5,6 +5,7 @@ SAVES = "after-setup", in <build>/session-saves/RFPE01/after-setup. About 15 min
 
     python3 recomp/tools/autoplay/autoplay.py setup --saves <a folder with no Wii Fit data>
 """
+
 import os
 import shutil
 import time

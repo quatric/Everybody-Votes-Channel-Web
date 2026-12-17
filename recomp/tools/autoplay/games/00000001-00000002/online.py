@@ -4,6 +4,7 @@ Agreement accepted. Keeps the storage as "online", for the Shop's sessions.
 
     python3 recomp/tools/autoplay/autoplay.py online --console <console folder>
 """
+
 import os
 import shutil
 import time

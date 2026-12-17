@@ -37,6 +37,7 @@ the control pipe's "record-sound 300 <file>", and run this on the folder. The fi
 difference it prints is the place to start; Galaxy 2 logs audio.zelda_unknown_buffer
 for four buffer numbers, and its sound going flat after about 3 seconds may be one.
 """
+
 import argparse
 import shutil
 import subprocess
@@ -52,8 +53,12 @@ FLAGS = ["-O2", "-w", "-fwrapv", "-fno-strict-aliasing", "-fsigned-char", "-ffp-
 
 def player(folder):
     program = Path(folder) / "sound_replay"
-    subprocess.run(["clang", str(HERE / "sound_replay.c"), *(str(RUNTIME / name) for name in SOURCES), *FLAGS,
-                    "-o", str(program)], check=True, capture_output=True, text=True)
+    subprocess.run(
+        ["clang", str(HERE / "sound_replay.c"), *(str(RUNTIME / name) for name in SOURCES), *FLAGS, "-o", str(program)],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
     return program
 
 
@@ -63,15 +68,17 @@ def summary(output):
     if not lines:
         return {}
     if lines[-1].startswith("summary failed="):  # Its reason is a sentence, spaces and all.
-        return {"failed": lines[-1][len("summary failed="):]}
+        return {"failed": lines[-1][len("summary failed=") :]}
     return dict(pair.split("=", 1) for pair in lines[-1].split()[1:])
 
 
 def first_difference(result):
     if int(result["differ"]) == 0:
         return "none" if result["first_mails"] == "same" else "mails only"
-    return (f"mail {result['first_step']} ({result['first_mail']}) at {result['first_address']}: "
-            f"real {result['first_values'].replace('/', ', C ')}")
+    return (
+        f"mail {result['first_step']} ({result['first_mail']}) at {result['first_address']}: "
+        f"real {result['first_values'].replace('/', ', C ')}"
+    )
 
 
 def main():
@@ -88,8 +95,10 @@ def main():
     failed = False
     with tempfile.TemporaryDirectory() as temporary:
         program = player(temporary)
-        print(f"{'recording':<24} {'program':<12} {'frames':>6} {'real ms':>7} {'C ms':>6} {'mails':<6} "
-              f"{'differ':>15} {'peak':>6} {'rms':>8}  first")
+        print(
+            f"{'recording':<24} {'program':<12} {'frames':>6} {'real ms':>7} {'C ms':>6} {'mails':<6} "
+            f"{'differ':>15} {'peak':>6} {'rms':>8}  first"
+        )
         for recording in recordings:
             hashes = Path(temporary) / f"{recording.stem}.hashes"
             command = [str(program), str(recording), str(RUNTIME / "data"), "--hashes", str(hashes)]
@@ -106,9 +115,11 @@ def main():
                 print(run.stderr.rstrip())
             mails = "same" if result["first_mails"] == "same" else "differ"
             differ = f"{result['differ']}/{result['words']}"
-            print(f"{recording.stem:<24} {result['program']:<12} {result['frames']:>6} {float(result['interpreter_ms']):>7.3f} "
-                  f"{float(result['c_ms']):>6.3f} {mails:<6} {differ:>15} {result['peak']:>6} {float(result['rms']):>8.3f}  "
-                  f"{first_difference(result)}")
+            print(
+                f"{recording.stem:<24} {result['program']:<12} {result['frames']:>6} {float(result['interpreter_ms']):>7.3f} "
+                f"{float(result['c_ms']):>6.3f} {mails:<6} {differ:>15} {result['peak']:>6} {float(result['rms']):>8.3f}  "
+                f"{first_difference(result)}"
+            )
             if result["replays"] == "no":
                 print(f"{'':<24} the interpreter doesn't replay this recording as recorded")
                 failed = True
@@ -130,7 +141,9 @@ def main():
                     changed = next((a.split()[0] for a, b in zip(ours, theirs) if a != b), None)
                     if changed is None and len(ours) != len(theirs):
                         changed = str(min(len(ours), len(theirs)))
-                    print(f"{'':<24} C version writes {'match the reference' if changed is None else f'differ from the reference from mail {changed}'}")
+                    print(
+                        f"{'':<24} C version writes {'match the reference' if changed is None else f'differ from the reference from mail {changed}'}"
+                    )
                     failed |= changed is not None
             if args.save_reference:
                 Path(args.save_reference).mkdir(parents=True, exist_ok=True)

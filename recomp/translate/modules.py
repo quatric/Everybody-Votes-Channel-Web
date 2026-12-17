@@ -13,6 +13,7 @@ layout per WiiBrew and the SDK's OSModule.h as the decompilation projects descri
 
 Usage: recomp/translate/modules.py <decompressed module> prints what it contains.
 """
+
 import struct
 import sys
 from dataclasses import dataclass, field
@@ -21,7 +22,7 @@ from pathlib import Path
 REL24, ADDR32, ADDR16, LO, HI, HA = 10, 1, 3, 4, 5, 6
 REL_NOP, REL_SECTION, REL_END = 201, 202, 203  # Steer a REL's relocation list.
 HEADER_BYTES = 0x58
-REL_HEADER_BYTES = {1: 0x40, 2: 0x48, 3: 0x4c}  # By version.
+REL_HEADER_BYTES = {1: 0x40, 2: 0x48, 3: 0x4C}  # By version.
 U8_MAGIC = b"\x55\xaa\x38\x2d"
 
 
@@ -146,11 +147,11 @@ def lh_decompress(data):
 
         out = bytearray()
         while len(out) < size:
-            value = symbol(lengths, 0x100, 0x7f)
+            value = symbol(lengths, 0x100, 0x7F)
             if value < 0x100:
                 out.append(value)
                 continue
-            length = (value & 0xff) + 3
+            length = (value & 0xFF) + 3
             width = symbol(distances, 0x10, 7)
             distance = 1 if width else 0
             for _ in range(width - 1):
@@ -185,14 +186,14 @@ def u8_files(data):
     for index in range(1, count):
         kind_name, offset, size = struct.unpack_from(">III", data, root + index * 12)
         if kind_name >> 24 == 0:
-            start = names + (kind_name & 0xffffff)
-            yield data[start:data.index(b"\0", start)].decode(errors="replace"), data[offset:offset + size]
+            start = names + (kind_name & 0xFFFFFF)
+            yield data[start : data.index(b"\0", start)].decode(errors="replace"), data[offset : offset + size]
 
 
 @dataclass
 class Relocation:
-    offset: int     # Where in the module file the field is.
-    symbol: int     # A section number for internal ones, an import number for external ones.
+    offset: int  # Where in the module file the field is.
+    symbol: int  # A section number for internal ones, an import number for external ones.
     kind: int
     addend: int
 
@@ -201,14 +202,14 @@ class Relocation:
 class Rso:
     name: str
     data: bytes
-    sections: list            # (file offset, size) per section; offset 0 with a size is bss.
+    sections: list  # (file offset, size) per section; offset 0 with a size is bss.
     internal: list = field(default_factory=list)
     external: list = field(default_factory=list)
-    exports: list = field(default_factory=list)   # (name, section, offset)
-    imports: list = field(default_factory=list)   # names
+    exports: list = field(default_factory=list)  # (name, section, offset)
+    imports: list = field(default_factory=list)  # names
     kind: str = "rso"
-    module_id: int = 0                            # A REL's number, which its relocations refer to.
-    fixed: list = field(default_factory=list)     # A REL's relocations against the program, at fixed addresses.
+    module_id: int = 0  # A REL's number, which its relocations refer to.
+    fixed: list = field(default_factory=list)  # A REL's relocations against the program, at fixed addresses.
     executable: set = field(default_factory=set)  # A REL's sections marked as code.
     bss_bytes: int = 0
 
@@ -234,14 +235,21 @@ def parse_rso(name, data):
     """Returns an Rso, or None if this isn't one."""
     if len(data) < HEADER_BYTES:
         return None
-    count, section_info = big32(data, 8), big32(data, 0xc)
+    count, section_info = big32(data, 8), big32(data, 0xC)
     if not 1 <= count <= 64 or section_info != HEADER_BYTES or section_info + count * 8 > len(data):
         return None
     tables = [big32(data, at) for at in range(0x30, 0x58, 4)]
     internal_at, internal_size, external_at, external_size = tables[:4]
     export_at, export_size, export_names, import_at, import_size, import_names = tables[4:]
-    if any(at + size > len(data) for at, size in ((internal_at, internal_size), (external_at, external_size),
-                                                 (export_at, export_size), (import_at, import_size))):
+    if any(
+        at + size > len(data)
+        for at, size in (
+            (internal_at, internal_size),
+            (external_at, external_size),
+            (export_at, export_size),
+            (import_at, import_size),
+        )
+    ):
         return None
     sections = [(big32(data, section_info + i * 8) & ~1, big32(data, section_info + i * 8 + 4)) for i in range(count)]
     module = Rso(name, data, sections)
@@ -249,11 +257,11 @@ def parse_rso(name, data):
     def relocations(at, size):
         for entry in range(at, at + size, 12):
             offset, info, addend = struct.unpack_from(">III", data, entry)
-            yield Relocation(offset, info >> 8, info & 0xff, addend)
+            yield Relocation(offset, info >> 8, info & 0xFF, addend)
 
     def text(table, offset):
         start = table + offset
-        return data[start:data.index(b"\0", start)].decode(errors="replace")
+        return data[start : data.index(b"\0", start)].decode(errors="replace")
 
     module.internal = list(relocations(internal_at, internal_size))
     module.external = list(relocations(external_at, external_size))
@@ -276,12 +284,17 @@ def parse_rel(name, data):
     """
     if len(data) < 0x40:
         return None
-    module_id, count, section_info, version = big32(data, 0), big32(data, 0xc), big32(data, 0x10), big32(data, 0x1c)
+    module_id, count, section_info, version = big32(data, 0), big32(data, 0xC), big32(data, 0x10), big32(data, 0x1C)
     if big32(data, 4) or big32(data, 8) or REL_HEADER_BYTES.get(version) != section_info:
         return None
-    relocations_at, imports_at, imports_size = big32(data, 0x24), big32(data, 0x28), big32(data, 0x2c)
-    if not 2 <= count <= 64 or section_info + count * 8 > len(data) or imports_at + imports_size > len(data) \
-            or imports_size % 8 or relocations_at > len(data):
+    relocations_at, imports_at, imports_size = big32(data, 0x24), big32(data, 0x28), big32(data, 0x2C)
+    if (
+        not 2 <= count <= 64
+        or section_info + count * 8 > len(data)
+        or imports_at + imports_size > len(data)
+        or imports_size % 8
+        or relocations_at > len(data)
+    ):
         return None
     sections, executable = [], set()
     for i in range(count):
@@ -291,7 +304,9 @@ def parse_rel(name, data):
         if (offset & ~1) + size > len(data) and offset & ~1:
             return None
         sections.append((offset & ~1, size))
-    module = Rso(name, data, sections, kind="rel", module_id=module_id, executable=executable, bss_bytes=big32(data, 0x20))
+    module = Rso(
+        name, data, sections, kind="rel", module_id=module_id, executable=executable, bss_bytes=big32(data, 0x20)
+    )
     for at in range(imports_at, imports_at + imports_size, 8):
         target_module, start = big32(data, at), big32(data, at + 4)
         section, place, entry = None, 0, start
@@ -318,7 +333,7 @@ def parse_rel(name, data):
                 module.external.append(relocation)
         else:
             return None
-    for name_, section_at, offset_at in (("_prolog", 0x30, 0x34), ("_epilog", 0x31, 0x38), ("_unresolved", 0x32, 0x3c)):
+    for name_, section_at, offset_at in (("_prolog", 0x30, 0x34), ("_epilog", 0x31, 0x38), ("_unresolved", 0x32, 0x3C)):
         if data[section_at]:
             module.exports.append((name_, data[section_at], big32(data, offset_at)))
     return module
@@ -360,6 +375,7 @@ class Prepared:
     halves of fixed program addresses are written straight into `code`, and each program
     function it calls gets an import stand-in of its own, `fixed_calls` giving the address.
     """
+
     module: Rso
     section: int
     base: int
@@ -367,9 +383,9 @@ class Prepared:
     import_base: int
     fields: dict
     starts: set
-    import_sites: dict        # import number -> ("branch", offset) or ("pair", ha offset, lo offset, addend)
-    relocated_words: set      # code offsets the linker writes, left out of the identity check
-    check: int                # FNV-1a 64 over every other code word
+    import_sites: dict  # import number -> ("branch", offset) or ("pair", ha offset, lo offset, addend)
+    relocated_words: set  # code offsets the linker writes, left out of the identity check
+    check: int  # FNV-1a 64 over every other code word
     fixed_calls: dict = field(default_factory=dict)  # import number -> the program address it calls
     # A REL's branches into other RELs: import number -> the code offset of the branch. The
     # game's linker points each at the other module once that is loaded, and back at the
@@ -379,10 +395,10 @@ class Prepared:
 
 
 def fnv64(words):
-    value = 0xcbf29ce484222325
+    value = 0xCBF29CE484222325
     for word in words:
         for shift in (24, 16, 8, 0):
-            value = ((value ^ ((word >> shift) & 0xff)) * 0x100000001b3) & 0xffffffffffffffff
+            value = ((value ^ ((word >> shift) & 0xFF)) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
     return value
 
 
@@ -395,7 +411,7 @@ def patch_branch(code, at, address, target, name):
     if not -BRANCH_REACH <= distance < BRANCH_REACH:
         raise Unsupported(f"{name}: a branch at {at:#x} can't reach {target:#x}")
     word = struct.unpack_from(">I", code, at)[0]
-    struct.pack_into(">I", code, at, (word & 0xfc000003) | (distance & 0x3fffffc))
+    struct.pack_into(">I", code, at, (word & 0xFC000003) | (distance & 0x3FFFFFC))
 
 
 def prepare(module, base, import_base, extra_starts=()):
@@ -404,7 +420,7 @@ def prepare(module, base, import_base, extra_starts=()):
     start, size = module.sections[section]
     if import_base < base + size:  # Each branch checks it can reach them.
         raise Unsupported(f"{module.name}: imports must stand in after its {size:#x} bytes of code")
-    code = bytearray(module.data[start:start + size])
+    code = bytearray(module.data[start : start + size])
     fields, starts, import_sites, relocated = {}, set(), {}, set()
     halves = {LO: "lo", ADDR16: "lo", HI: "hi", HA: "ha"}
 
@@ -481,10 +497,22 @@ def prepare(module, base, import_base, extra_starts=()):
     for name, export_section, offset in module.exports:
         if export_section == section:
             starts.add(base + offset)
-    original = struct.unpack(f">{size // 4}I", module.data[start:start + (size & ~3)])
+    original = struct.unpack(f">{size // 4}I", module.data[start : start + (size & ~3)])
     check = fnv64(word for index, word in enumerate(original) if index * 4 not in relocated)
-    return Prepared(module, section, base, bytes(code), import_base, fields, starts, import_sites, relocated, check,
-                    fixed_calls, linked_calls)
+    return Prepared(
+        module,
+        section,
+        base,
+        bytes(code),
+        import_base,
+        fields,
+        starts,
+        import_sites,
+        relocated,
+        check,
+        fixed_calls,
+        linked_calls,
+    )
 
 
 def prepare_fixed(module, base, import_base, code, start, size, import_sites, relocated):
@@ -506,7 +534,7 @@ def prepare_fixed(module, base, import_base, code, start, size, import_sites, re
             import_sites.setdefault(number, ("fixed", at, address))
         elif reloc.kind in (LO, ADDR16, HI, HA):
             value = {LO: address, ADDR16: address, HI: address >> 16, HA: (address + 0x8000) >> 16}[reloc.kind]
-            struct.pack_into(">H", code, at, value & 0xffff)
+            struct.pack_into(">H", code, at, value & 0xFFFF)
         elif reloc.kind == ADDR32:
             struct.pack_into(">I", code, at, address)
         else:
@@ -519,12 +547,14 @@ def main():
     module = parse_module(Path(sys.argv[1]).stem, decompress(data))
     if not module:
         raise SystemExit("not an RSO or REL module")
-    prepared = prepare(module, 0xc0000000, 0xc1000000)
-    print(f"{module.name}: {len(module.sections)} sections, code in section {prepared.section}, "
-          f"{len(module.internal)} internal and {len(module.external)} external relocations, "
-          f"{len(module.fixed)} fixed, {len(module.exports)} exports, {len(module.imports)} imports, "
-          f"{len(prepared.fixed_calls)} program functions called, {len(prepared.starts)} known starts, "
-          f"{len(prepared.fields)} filled-in fields, check {prepared.check:016x}")
+    prepared = prepare(module, 0xC0000000, 0xC1000000)
+    print(
+        f"{module.name}: {len(module.sections)} sections, code in section {prepared.section}, "
+        f"{len(module.internal)} internal and {len(module.external)} external relocations, "
+        f"{len(module.fixed)} fixed, {len(module.exports)} exports, {len(module.imports)} imports, "
+        f"{len(prepared.fixed_calls)} program functions called, {len(prepared.starts)} known starts, "
+        f"{len(prepared.fields)} filled-in fields, check {prepared.check:016x}"
+    )
 
 
 if __name__ == "__main__":

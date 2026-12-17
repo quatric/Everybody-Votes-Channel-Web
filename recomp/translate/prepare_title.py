@@ -11,6 +11,7 @@ The storage folder is only read.
 Usage: recomp/translate/prepare_title.py <Wii storage folder> <title high> <title low> <output folder>
 Example: recomp/translate/prepare_title.py /path/to/NAND 00000001 00000002 recomp/build-menu/disc
 """
+
 import hashlib
 import struct
 import sys
@@ -18,9 +19,9 @@ from pathlib import Path
 
 from modules import find_modules, is_export_list
 
-BOOT_INDEX_OFFSET = 0x1e0
-CONTENT_COUNT_OFFSET = 0x1de
-CONTENTS_OFFSET = 0x1e4
+BOOT_INDEX_OFFSET = 0x1E0
+CONTENT_COUNT_OFFSET = 0x1DE
+CONTENTS_OFFSET = 0x1E4
 CONTENT_BYTES = 36
 CONTENT_INDEX_OFFSET = 4
 
@@ -30,7 +31,7 @@ ALL_SECTIONS = 18
 OFFSETS, ADDRESSES, SIZES = 0, 18, 36
 ENTRY = 56
 CACHED_MEMORY = 0x80000000
-BOOT_STUB_TARGET = 0x800037fc  # The stub ends by jumping to the address stored here.
+BOOT_STUB_TARGET = 0x800037FC  # The stub ends by jumping to the address stored here.
 
 EMPTY_BOOT_BYTES = 0x440
 EMPTY_FILE_TABLE = struct.pack(">BBHII", 1, 0, 0, 0, 1) + b"\0"
@@ -74,7 +75,7 @@ def program_with_code_marked(program):
                 header[field + section] = 0
     if header[ENTRY] < CACHED_MEMORY:  # A boot stub: start where it would go, as it only sets up memory mapping.
         header[ENTRY] = word_at(program, header, BOOT_STUB_TARGET)
-    return struct.pack(f">{HEADER_WORDS}I", *header) + program[HEADER_WORDS * 4:]
+    return struct.pack(f">{HEADER_WORDS}I", *header) + program[HEADER_WORDS * 4 :]
 
 
 SHARED = 0x8000
@@ -83,15 +84,23 @@ MAP_ENTRY_BYTES, MAP_NAME_BYTES = 28, 8
 
 def content_files(storage, tmd, content):
     """(name, bytes) for each of the title's contents, its own and shared ones."""
-    shared_map = (storage / "shared1" / "content.map").read_bytes() if (storage / "shared1" / "content.map").exists() else b""
-    shared = {shared_map[at + MAP_NAME_BYTES:at + MAP_ENTRY_BYTES]: shared_map[at:at + MAP_NAME_BYTES].decode()
-              for at in range(0, len(shared_map) - MAP_ENTRY_BYTES + 1, MAP_ENTRY_BYTES)}
+    shared_map = (
+        (storage / "shared1" / "content.map").read_bytes() if (storage / "shared1" / "content.map").exists() else b""
+    )
+    shared = {
+        shared_map[at + MAP_NAME_BYTES : at + MAP_ENTRY_BYTES]: shared_map[at : at + MAP_NAME_BYTES].decode()
+        for at in range(0, len(shared_map) - MAP_ENTRY_BYTES + 1, MAP_ENTRY_BYTES)
+    }
     count = struct.unpack_from(">H", tmd, CONTENT_COUNT_OFFSET)[0]
     for number in range(count):
         record = CONTENTS_OFFSET + number * CONTENT_BYTES
         content_id, _, kind = struct.unpack_from(">IHH", tmd, record)
-        digest = tmd[record + 16:record + 36]
-        path = storage / "shared1" / f"{shared[digest]}.app" if kind & SHARED and digest in shared else content / f"{content_id:08x}.app"
+        digest = tmd[record + 16 : record + 36]
+        path = (
+            storage / "shared1" / f"{shared[digest]}.app"
+            if kind & SHARED and digest in shared
+            else content / f"{content_id:08x}.app"
+        )
         if path.exists():
             data = path.read_bytes()
             if hashlib.sha1(data).digest() != digest:
@@ -113,7 +122,11 @@ def looks_like_program(data):
         offset, address, size = header[OFFSETS + section], header[ADDRESSES + section], header[SIZES + section]
         if not size:
             continue
-        if offset < HEADER_WORDS * 4 or offset + size > len(data) or not CACHED_MEMORY <= address < CACHED_MEMORY + 0x1800000:
+        if (
+            offset < HEADER_WORDS * 4
+            or offset + size > len(data)
+            or not CACHED_MEMORY <= address < CACHED_MEMORY + 0x1800000
+        ):
             return False
         if section < TEXT_SECTIONS:
             text.append((address, size))
@@ -128,8 +141,11 @@ def loaded_program(storage, tmd, content, boot):
     header = struct.unpack_from(f">{HEADER_WORDS}I", marked)
     if header[ENTRY] < LOADER_FROM:
         return None
-    programs = [(name, data) for name, data in content_files(storage, tmd, content)
-                if data is not boot and looks_like_program(data) and data != boot]
+    programs = [
+        (name, data)
+        for name, data in content_files(storage, tmd, content)
+        if data is not boot and looks_like_program(data) and data != boot
+    ]
     if len(programs) != 1:
         return None
     print(f"the boot content is a loader; translating {programs[0][0]}, the program it loads")
@@ -166,7 +182,9 @@ def main():
     write_if_changed(output / "tmd.bin", tmd)
     boot = (content / boot_content_name(tmd)).read_bytes()
     loaded = loaded_program(storage, tmd, content, boot)
-    write_if_changed(system / "main.dol", loaded if loaded else program_with_code_marked(boot))  # A loaded program is a usual one.
+    write_if_changed(
+        system / "main.dol", loaded if loaded else program_with_code_marked(boot)
+    )  # A loaded program is a usual one.
     # A channel's disc ID is its title ID as text (HAJE), whose last letter is its region, which sets the console's.
     boot_header = bytearray(EMPTY_BOOT_BYTES)
     boot_header[:4] = bytes.fromhex(low)

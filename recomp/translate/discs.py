@@ -6,12 +6,13 @@ brings its title ID and the IOS it runs on in tmd.bin. A GameCube disc has no TM
 Wii runs it in GameCube mode, without IOS. The console files its data under 00010000
 and the first four letters of its game ID, as a Wii disc of that ID would be.
 """
+
 import struct
 from pathlib import Path
 
-WII_MAGIC_AT, WII_MAGIC = 0x18, 0x5d1c9ea3
-GAMECUBE_MAGIC_AT, GAMECUBE_MAGIC = 0x1c, 0xc2339f3d
-TITLE_ID_OFFSET = 0x18c  # In a Wii disc's tmd.bin.
+WII_MAGIC_AT, WII_MAGIC = 0x18, 0x5D1C9EA3
+GAMECUBE_MAGIC_AT, GAMECUBE_MAGIC = 0x1C, 0xC2339F3D
+TITLE_ID_OFFSET = 0x18C  # In a Wii disc's tmd.bin.
 IOS_OFFSET = 0x184  # The IOS the title asks for, in its TMD; the low word is its number.
 GAMECUBE_TITLE_HIGH = 0x00010000
 

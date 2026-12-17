@@ -2,6 +2,7 @@
 (player.py), plus what this game asks for. It steps on and off the Balance Board when
 told, stamps today on the calendar, picks the first Mii, and declines a password.
 """
+
 import re
 import time
 

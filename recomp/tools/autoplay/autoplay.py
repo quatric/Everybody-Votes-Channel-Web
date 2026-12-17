@@ -39,6 +39,7 @@ can't show, so frame times from such a run are the Mac's, not the game's. With -
 the game is asked to bring its window to the front, and a run whose state wasn't fit for
 timing ends as VOID with exit status 3, whatever the session did.
 """
+
 import argparse
 import importlib.util
 import json
@@ -54,6 +55,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 sys.path.insert(0, os.path.dirname(HERE))
 import machine_state  # noqa: E402
+
 MOLTENVK = "/usr/local/etc/vulkan/icd.d/MoltenVK_icd.json"
 MENU_TITLE = "00000001-00000002"  # The Wii Menu's title ID names its sessions' folder.
 
@@ -274,18 +276,25 @@ def main():
     parser.add_argument("--keep", help="keep the log, saves and pictures in this folder")
     parser.add_argument("--build", default=os.path.join(ROOT, "recomp/build"))
     parser.add_argument("--saves", help="start from this saves folder instead of the session's")
-    parser.add_argument("--storage", default=os.environ.get("WII_RECOMP_NAND"),
-                        help="a Wii storage folder; wii/nand/ when not given (see wii/README.md)")
+    parser.add_argument(
+        "--storage",
+        default=os.environ.get("WII_RECOMP_NAND"),
+        help="a Wii storage folder; wii/nand/ when not given (see wii/README.md)",
+    )
     parser.add_argument("--env", action="append", default=[])
     parser.add_argument("--console", help="start this console folder from its Wii Menu")
-    parser.add_argument("--timed", action="store_true", help="the run is for timing: void unless the machine was fit for it throughout")
+    parser.add_argument(
+        "--timed", action="store_true", help="the run is for timing: void unless the machine was fit for it throughout"
+    )
     options = parser.parse_args()
     if options.timed:
         options.env = ["WII_RECOMP_FRONT=1"] + options.env
     if options.console:
         game_id = options.game or MENU_TITLE
     else:
-        game_id = options.game or game_id_of(os.path.join(ROOT, options.disc) if not os.path.isabs(options.disc) else options.disc)
+        game_id = options.game or game_id_of(
+            os.path.join(ROOT, options.disc) if not os.path.isabs(options.disc) else options.disc
+        )
     try:
         path = find_session(options.session, game_id)
     except StepFailed as failure:
@@ -323,13 +332,18 @@ def main():
     try:
         named = getattr(session, "SAVES", None)
         if options.console:
-            starting = options.saves or (os.path.join(options.build, "session-saves", game_id, named) if named else None)
+            starting = options.saves or (
+                os.path.join(options.build, "session-saves", game_id, named) if named else None
+            )
             if starting and not os.path.isdir(starting):
                 raise StepFailed(f"no starting storage at {starting}: run the session that makes it first")
             game = Game(options.build, folder, starting, None, game_id, env=options.env, console=options.console)
             return played()
-        starting = options.saves or (os.path.join(options.build, "session-saves", game_id or "unknown", named) if named
-                                     else os.path.join(options.build, "saves"))
+        starting = options.saves or (
+            os.path.join(options.build, "session-saves", game_id or "unknown", named)
+            if named
+            else os.path.join(options.build, "saves")
+        )
         if named and not options.saves and not os.path.isdir(starting):
             raise StepFailed(f"no starting saves at {starting}: run the session that makes them first")
         if not os.path.isdir(starting):

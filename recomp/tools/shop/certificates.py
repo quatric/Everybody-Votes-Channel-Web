@@ -19,6 +19,7 @@ Keys stay with the console and are never shared. Old browsers know only RSA and 
 so the certificates use those. Makes nothing if the folder already has them. Needs the
 openssl command.
 """
+
 import os
 import subprocess
 import sys
@@ -39,8 +40,8 @@ def der_items(data, at, end):
         start, length = at, data[at + 1]
         at += 2
         if length & 0x80:
-            count = length & 0x7f
-            length = int.from_bytes(data[at:at + count], "big")
+            count = length & 0x7F
+            length = int.from_bytes(data[at : at + count], "big")
             at += count
         yield start, at, at + length
         at += length
@@ -52,7 +53,7 @@ def subject_of(certificate):
     _, start, end = next(der_items(certificate, 0, len(certificate)))
     _, start, end = next(der_items(certificate, start, end))
     items = list(der_items(certificate, start, end))
-    if certificate[items[0][0]] == 0xa0:  # The version.
+    if certificate[items[0][0]] == 0xA0:  # The version.
         items = items[1:]
     start, _, end = items[4]
     return certificate[start:end]
@@ -63,9 +64,16 @@ def opera_entry(certificate, name):
     browser reads it: Opera's tagged records (a one-byte tag, then a four-byte length),
     with the layout WSC-Patcher worked out (MIT, see CREDITS.md): a type of 1, the name,
     the subject, then the certificate."""
+
     def tag(number, contents):
         return bytes([number]) + len(contents).to_bytes(4, "big") + contents
-    inner = tag(0x20, (1).to_bytes(4, "big")) + tag(0x21, name.encode()) + tag(0x22, subject_of(certificate)) + tag(0x23, certificate)
+
+    inner = (
+        tag(0x20, (1).to_bytes(4, "big"))
+        + tag(0x21, name.encode())
+        + tag(0x22, subject_of(certificate))
+        + tag(0x23, certificate)
+    )
     return tag(0x02, inner)
 
 
@@ -75,23 +83,69 @@ def make(folder):
         return False
     os.makedirs(folder, exist_ok=True)
     path = lambda name: os.path.join(folder, name)  # noqa: E731
-    openssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-sha1", "-days", str(DAYS),
-            "-subj", "/O=Wii Recomp/CN=Wii Recomp console", "-addext", "basicConstraints=critical,CA:TRUE",
-            "-addext", "keyUsage=critical,keyCertSign,cRLSign",
-            "-keyout", path("authority.key"), "-out", path("authority.pem"))
+    openssl(
+        "req",
+        "-x509",
+        "-newkey",
+        "rsa:2048",
+        "-nodes",
+        "-sha1",
+        "-days",
+        str(DAYS),
+        "-subj",
+        "/O=Wii Recomp/CN=Wii Recomp console",
+        "-addext",
+        "basicConstraints=critical,CA:TRUE",
+        "-addext",
+        "keyUsage=critical,keyCertSign,cRLSign",
+        "-keyout",
+        path("authority.key"),
+        "-out",
+        path("authority.pem"),
+    )
     openssl("x509", "-in", path("authority.pem"), "-outform", "DER", "-out", path("authority.der"))
     with open(path("authority.der"), "rb") as source, open(path("opera_entry.bin"), "wb") as out:
         out.write(opera_entry(source.read(), "Wii Recomp console"))
     with tempfile.TemporaryDirectory() as work:
         request, extensions = os.path.join(work, "server.csr"), os.path.join(work, "server.ext")
         with open(extensions, "w") as out:
-            out.write("basicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\n"
-                      "extendedKeyUsage=serverAuth\nsubjectAltName=" + ",".join("DNS:" + name for name in NAMES) + "\n")
-        openssl("req", "-newkey", "rsa:2048", "-nodes", "-sha1", "-subj", f"/O=Wii Recomp/CN={NAMES[0]}",
-                "-keyout", path("server.key"), "-out", request)
-        openssl("x509", "-req", "-in", request, "-CA", path("authority.pem"), "-CAkey", path("authority.key"),
-                "-CAcreateserial", "-CAserial", os.path.join(work, "serial"), "-sha1", "-days", str(DAYS),
-                "-extfile", extensions, "-out", path("server.pem"))
+            out.write(
+                "basicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\n"
+                "extendedKeyUsage=serverAuth\nsubjectAltName=" + ",".join("DNS:" + name for name in NAMES) + "\n"
+            )
+        openssl(
+            "req",
+            "-newkey",
+            "rsa:2048",
+            "-nodes",
+            "-sha1",
+            "-subj",
+            f"/O=Wii Recomp/CN={NAMES[0]}",
+            "-keyout",
+            path("server.key"),
+            "-out",
+            request,
+        )
+        openssl(
+            "x509",
+            "-req",
+            "-in",
+            request,
+            "-CA",
+            path("authority.pem"),
+            "-CAkey",
+            path("authority.key"),
+            "-CAcreateserial",
+            "-CAserial",
+            os.path.join(work, "serial"),
+            "-sha1",
+            "-days",
+            str(DAYS),
+            "-extfile",
+            extensions,
+            "-out",
+            path("server.pem"),
+        )
     for name in ("authority.key", "server.key"):
         os.chmod(path(name), 0o600)
     return True

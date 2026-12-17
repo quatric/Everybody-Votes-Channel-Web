@@ -6,6 +6,7 @@ Each file is one run, named by `name=` or by its folder. Gaps hit by the most ru
 first, then those whose row is furthest from done. Rows marked done that a game still hit,
 and IDs with no row, are listed apart, as both mean the inventory needs a look.
 """
+
 import argparse
 import re
 from pathlib import Path
@@ -59,7 +60,11 @@ def collect(runs):
 def rank_key(ident, hits, rows):
     """Most runs first, then the row furthest from done, then the most hits."""
     status = rows.get(ident, ("", "missing"))[1]
-    return (-len(hits[ident]["runs"]), STATUS_ORDER.index(status) if status in STATUS_ORDER else 0, -hits[ident]["count"])
+    return (
+        -len(hits[ident]["runs"]),
+        STATUS_ORDER.index(status) if status in STATUS_ORDER else 0,
+        -hits[ident]["count"],
+    )
 
 
 def split(hits, rows):
@@ -96,7 +101,9 @@ def main():
             item, status = rows.get(ident, ("", "no row"))
             entry = hits[ident]
             details = ", ".join(sorted(entry["details"])[:4]) + (" …" if len(entry["details"]) > 4 else "")
-            print(f"| `{ident}` | {status} | {', '.join(sorted(entry['runs']))} | {entry['count']} | {details} | {item} |")
+            print(
+                f"| `{ident}` | {status} | {', '.join(sorted(entry['runs']))} | {entry['count']} | {details} | {item} |"
+            )
 
     print(f"# Gaps from {len(arguments.runs)} run(s): {len(hits)} kinds")
     table("Gaps to close", listed)

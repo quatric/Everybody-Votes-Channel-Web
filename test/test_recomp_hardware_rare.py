@@ -1,4 +1,5 @@
 """Rarely used hardware: small C harnesses around the runtime, and translated traps."""
+
 import shutil
 import subprocess
 import sys
@@ -19,7 +20,7 @@ def tw(to, a, b):
 
 
 def twi(to, a, immediate):
-    return 3 << 26 | to << 21 | a << 16 | immediate & 0xffff
+    return 3 << 26 | to << 21 | a << 16 | immediate & 0xFFFF
 
 
 # (name, word, r3, r4, traps): r3 and r4 are the registers compared.
@@ -28,8 +29,8 @@ TRAPS = [
     ("tw", tw(0, 3, 4), 1, 1, False),  # Never.
     ("tw", tw(4, 3, 4), 5, 5, True),  # Equal.
     ("tw", tw(4, 3, 4), 5, 6, False),
-    ("tw", tw(16, 3, 4), 0xffffffff, 1, True),  # Less, signed.
-    ("tw", tw(2, 3, 4), 0xffffffff, 1, False),  # Less, unsigned.
+    ("tw", tw(16, 3, 4), 0xFFFFFFFF, 1, True),  # Less, signed.
+    ("tw", tw(2, 3, 4), 0xFFFFFFFF, 1, False),  # Less, unsigned.
     ("twi", twi(8, 3, -3), 5, 0, True),  # Greater, signed.
     ("twi", twi(1, 3, -3), 5, 0, False),  # Greater, unsigned.
     ("twi", twi(12, 3, 0), 0, 0, True),  # Greater or equal.
@@ -45,8 +46,9 @@ class RareHardware(unittest.TestCase):
 
     def build_and_run(self, sources):
         program = self.folder / "program"
-        subprocess.run(["clang", *map(str, sources), *FLAGS, "-o", str(program)], check=True,
-                       capture_output=True, text=True)
+        subprocess.run(
+            ["clang", *map(str, sources), *FLAGS, "-o", str(program)], check=True, capture_output=True, text=True
+        )
         result = subprocess.run([str(program)], capture_output=True, text=True, timeout=20)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertTrue(result.stdout.endswith("ok\n"), result.stdout)
@@ -73,17 +75,20 @@ class RareHardware(unittest.TestCase):
         checks = []
         for index, (name, word, r3, r4, traps) in enumerate(TRAPS):
             address = 0x80100000 + index * 4
-            checks.append(f"  traps = 0; cpu.r[3] = 0x{r3:x}u; cpu.r[4] = 0x{r4:x}u;\n"
-                          f"  {emit(address, word, name)}\n"
-                          f"  CHECK_EQ(traps, {int(traps)});\n"
-                          + (f"  CHECK_EQ(trap_at, 0x{address:x}u);\n" if traps else ""))
+            checks.append(
+                f"  traps = 0; cpu.r[3] = 0x{r3:x}u; cpu.r[4] = 0x{r4:x}u;\n"
+                f"  {emit(address, word, name)}\n"
+                f"  CHECK_EQ(traps, {int(traps)});\n" + (f"  CHECK_EQ(trap_at, 0x{address:x}u);\n" if traps else "")
+            )
         source = self.folder / "traps.c"
-        source.write_text('#include "harness.h"\n'
-                          "uint32_t hw_read(uint32_t a, int n) { return 0; }\n"
-                          "void hw_write(uint32_t a, uint32_t v, int n) {}\n"
-                          "static int traps; static uint32_t trap_at;\n"
-                          "void trap_taken(uint32_t address) { traps++; trap_at = address; }\n"
-                          "int main(void) {\n  memory_start();\n" + "".join(checks) + "  return finish();\n}\n")
+        source.write_text(
+            '#include "harness.h"\n'
+            "uint32_t hw_read(uint32_t a, int n) { return 0; }\n"
+            "void hw_write(uint32_t a, uint32_t v, int n) {}\n"
+            "static int traps; static uint32_t trap_at;\n"
+            "void trap_taken(uint32_t address) { traps++; trap_at = address; }\n"
+            "int main(void) {\n  memory_start();\n" + "".join(checks) + "  return finish();\n}\n"
+        )
         self.build_and_run([source])
 
 

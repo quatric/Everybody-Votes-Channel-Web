@@ -11,6 +11,7 @@ RACE_RECORD=<frames> records that many frames for recomp/tools/replay, written t
 run's folder. Recording changes how copies are read back for the rest of the run, so
 don't time a run that records.
 """
+
 import json
 import os
 import re

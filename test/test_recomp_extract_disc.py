@@ -1,4 +1,5 @@
 """Run with: python3 -m unittest discover -s test -p 'test_*.py'"""
+
 import hashlib
 import sys
 import unittest

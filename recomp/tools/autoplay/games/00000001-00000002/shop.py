@@ -6,6 +6,7 @@ Needs the "online" storage (online.py) and the Shop's pictures and catalogue
 
     python3 recomp/tools/autoplay/autoplay.py shop --console <console folder>
 """
+
 from menu import Menu
 
 SAVES = "online"
@@ -18,7 +19,9 @@ BACK_TO_START = (503 / 304 - 1, 50 / 228 - 1)  # The triangle at the top, to the
 def run(game):
     menu = Menu(game)
     menu.to_grid()
-    _, screen = menu.until(30, "the Shop's square", lambda text, screen: menu.find(screen, "Wii Shop Channel"), react=False)
+    _, screen = menu.until(
+        30, "the Shop's square", lambda text, screen: menu.find(screen, "Wii Shop Channel"), react=False
+    )
     shop = menu.find(screen, "Wii Shop Channel")  # Squares move, so their names aren't read every time.
     menu.click(shop["x"], shop["y"], then=3)
     menu.choose("Start", pages=False)

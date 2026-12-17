@@ -9,6 +9,7 @@ build stops and names it.
 
 Usage: recomp/translate/signatures.py extracted/sys/main.dol
 """
+
 import difflib
 import hashlib
 import json
@@ -38,7 +39,7 @@ def fields(word):
 
 
 def signed16(word):
-    value = word & 0xffff
+    value = word & 0xFFFF
     return value - 0x10000 if value & 0x8000 else value
 
 
@@ -49,23 +50,25 @@ def masked_words(program, body):
         word = program.word(address)
         primary, target, source = fields(word)
         if primary == BRANCH:
-            word &= 0xfc000003
+            word &= 0xFC000003
         elif primary == ADD_IMMEDIATE_SHIFTED and source == 0:
             addressed.add(target)
-            word &= 0xffff0000
+            word &= 0xFFFF0000
         elif primary == OR_IMMEDIATE and target in addressed:
-            word &= 0xffff0000
+            word &= 0xFFFF0000
         elif primary == ADD_IMMEDIATE and source in addressed | SMALL_DATA_REGISTERS:
-            word &= 0xffff0000
+            word &= 0xFFFF0000
         elif primary in LOADS_AND_STORES and source in addressed | SMALL_DATA_REGISTERS:
-            word &= 0xffff0000
+            word &= 0xFFFF0000
         words.append(word)
     return words
 
 
 def instruction_hashes(program, body):
-    return [int.from_bytes(hashlib.sha256(word.to_bytes(4, "big")).digest()[:2], "big")
-            for word in masked_words(program, body)]
+    return [
+        int.from_bytes(hashlib.sha256(word.to_bytes(4, "big")).digest()[:2], "big")
+        for word in masked_words(program, body)
+    ]
 
 
 def small_data_base(program, functions):
@@ -76,9 +79,9 @@ def small_data_base(program, functions):
             word = program.word(address)
             primary, target, source = fields(word)
             if primary == ADD_IMMEDIATE_SHIFTED and source == 0 and target == SMALL_DATA:
-                high = (word & 0xffff) << 16
+                high = (word & 0xFFFF) << 16
             elif primary == OR_IMMEDIATE and target == SMALL_DATA and source == SMALL_DATA and high is not None:
-                found = high | (word & 0xffff)
+                found = high | (word & 0xFFFF)
     return found
 
 
@@ -89,7 +92,7 @@ def small_data_references(program, body, base):
         word = program.word(address)
         primary, _, source = fields(word)
         if source == SMALL_DATA and (primary in LOADS_AND_STORES or primary == ADD_IMMEDIATE):
-            found.append((base + signed16(word)) & 0xffffffff)
+            found.append((base + signed16(word)) & 0xFFFFFFFF)
     return found
 
 
@@ -185,9 +188,17 @@ def idle_loop(program, body, hint):
         load, compare, branch = (program.word(address + i * 4) for i in range(3))
         if fields(load)[0] != LOAD_WORD or fields(load)[2] != SMALL_DATA:
             continue
-        if fields(compare)[0] not in (COMPARE_IMMEDIATE, COMPARE_LOGICAL_IMMEDIATE) or fields(compare)[2] != fields(load)[1] or compare & 0xffff:
+        if (
+            fields(compare)[0] not in (COMPARE_IMMEDIATE, COMPARE_LOGICAL_IMMEDIATE)
+            or fields(compare)[2] != fields(load)[1]
+            or compare & 0xFFFF
+        ):
             continue
-        if branch >> 26 == BRANCH_CONDITIONAL and branch & 0x03ff0000 == BRANCH_IF_EQUAL and signed16(branch & 0xfffc) == -8:
+        if (
+            branch >> 26 == BRANCH_CONDITIONAL
+            and branch & 0x03FF0000 == BRANCH_IF_EQUAL
+            and signed16(branch & 0xFFFC) == -8
+        ):
             found.append(address)
     return min(found, key=lambda address: abs(address - hint)) if found else None
 
@@ -199,7 +210,9 @@ def resolve(program, functions, entries, gamecube=False):
     Remote's, and "warn" for functions older libraries may not have, such as OSFatal."""
     finder = Finder(program, functions)
     has_board = BOARD_LIBRARY in program.data
-    wanted = [e for e in entries if (e["group"] != "board" or has_board) and not (gamecube and e.get("gamecube") == "skip")]
+    wanted = [
+        e for e in entries if (e["group"] != "board" or has_board) and not (gamecube and e.get("gamecube") == "skip")
+    ]
     found = {}
     progress = True
     while progress:  # A function placed beside another waits for that one.
@@ -210,12 +223,18 @@ def resolve(program, functions, entries, gamecube=False):
                 if address is not None:
                     found[entry["name"]] = address
                     progress = True
-    missing = [entry["name"] for entry in wanted
-               if entry["name"] not in found and entry["group"] != "optional" and entry.get("or") not in found]
+    missing = [
+        entry["name"]
+        for entry in wanted
+        if entry["name"] not in found and entry["group"] != "optional" and entry.get("or") not in found
+    ]
     # An entry marked warn_only only makes things clearer when found (a panic reported and
     # stopped on); without it the game's own code runs, so the build goes on and says so.
-    for name in [m for m in missing if any(e["name"] == m and (e.get("warn_only") or (gamecube and e.get("gamecube") == "warn"))
-                                           for e in wanted)]:
+    for name in [
+        m
+        for m in missing
+        if any(e["name"] == m and (e.get("warn_only") or (gamecube and e.get("gamecube") == "warn")) for e in wanted)
+    ]:
         print(f"warning: {name} not found; the game's own code runs in its place", file=sys.stderr)
         missing.remove(name)
     if missing:
@@ -253,7 +272,9 @@ def main():
     dol = Path(sys.argv[1])
     program = Program(dol.read_bytes())
     functions, _ = find_functions(program)
-    replaced, idle_loops, values = resolve(program, functions, load_entries(), gamecube=discs.is_gamecube_folder(dol.parent.parent))
+    replaced, idle_loops, values = resolve(
+        program, functions, load_entries(), gamecube=discs.is_gamecube_folder(dol.parent.parent)
+    )
     for address, (reason, _) in sorted(replaced.items()):
         print(f"0x{address:08x} {reason}")
     print("idle loops:", [hex(a) for a in idle_loops])

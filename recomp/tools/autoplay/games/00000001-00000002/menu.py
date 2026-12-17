@@ -1,5 +1,6 @@
 """Getting around the Wii Menu, for its sessions: reading which screen it's on, and the
 trips between the grid, the disc channel, a game and back."""
+
 import re
 import time
 
@@ -12,6 +13,8 @@ from player import BUTTONS, Player
 
 def aim(x, y):
     return x / 0.98, (y + 0.13) / 1.2
+
+
 GRID_DISC = (-0.64, -0.67)  # The disc channel's square, top left of the first page.
 WII_BUTTON = (-0.77, 0.68)  # Under the grid, on the left: Wii Options.
 SETTINGS_NEXT = (0.82, -0.06)  # The arrow to Wii Settings' next page, on the right.
@@ -105,7 +108,9 @@ class Menu(Player):
         page = 0
         while time.time() < deadline:
             text, screen = self.look()
-            item = next((i for i in screen if i["text"] == words), None) or next((i for i in screen if i["text"].startswith(words)), None)
+            item = next((i for i in screen if i["text"] == words), None) or next(
+                (i for i in screen if i["text"].startswith(words)), None
+            )
             if item:
                 self.game.note(f"choosing {item['text']!r}")
                 self.click(item["x"], item["y"], then=2.5)
@@ -162,7 +167,9 @@ class Menu(Player):
             if self.find(screen, HOME_MENU):
                 self.click_words(screen, HOME_MENU)
                 time.sleep(1.5)
-                _, screen = self.until(15, "the Home Menu's question", lambda text, screen: self.find(screen, "Yes"), react=False)
+                _, screen = self.until(
+                    15, "the Home Menu's question", lambda text, screen: self.find(screen, "Yes"), react=False
+                )
                 self.click_words(screen, "Yes")
                 self.game.wait_for(r"^console: starting the Wii Menu", seconds, "the hand-over to the Wii Menu")
                 return

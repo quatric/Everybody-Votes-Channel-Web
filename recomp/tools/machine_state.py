@@ -6,6 +6,7 @@ The same goes for a processor held back by heat and for one busy compiling. Tool
 time a game ask here before and after a run, and keep the answer with their numbers.
 Off the Mac, only what can be told is checked.
 """
+
 import re
 import subprocess
 import sys
@@ -17,6 +18,7 @@ def screen_locked():
         return False
     import ctypes
     import ctypes.util
+
     graphics = ctypes.cdll.LoadLibrary(ctypes.util.find_library("CoreGraphics"))
     foundation = ctypes.cdll.LoadLibrary(ctypes.util.find_library("CoreFoundation"))
     graphics.CGSessionCopyCurrentDictionary.restype = ctypes.c_void_p
@@ -50,7 +52,11 @@ def display_on():
 
 def speed_limit():
     """The share of its speed the processor is allowed, 100 when it isn't held back."""
-    found = re.search(r"CPU_Speed_Limit\s*=\s*(\d+)", _output(["pmset", "-g", "therm"])) if sys.platform == "darwin" else None
+    found = (
+        re.search(r"CPU_Speed_Limit\s*=\s*(\d+)", _output(["pmset", "-g", "therm"]))
+        if sys.platform == "darwin"
+        else None
+    )
     return int(found.group(1)) if found else 100
 
 
@@ -81,7 +87,12 @@ def priority(pid):
 
 def conditions(pid=None):
     """The machine's state now. With a process ID, also whether that program is in front."""
-    state = {"locked": screen_locked(), "display_on": display_on(), "speed_limit": speed_limit(), "compilers": compilers_running()}
+    state = {
+        "locked": screen_locked(),
+        "display_on": display_on(),
+        "speed_limit": speed_limit(),
+        "compilers": compilers_running(),
+    }
     front = front_pid() if pid is not None else None
     if front is not None:  # Left out where it can't be told, rather than called not in front.
         state["in_front"] = front == pid

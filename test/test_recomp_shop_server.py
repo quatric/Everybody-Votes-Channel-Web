@@ -1,4 +1,5 @@
 """The console's local server (recomp/tools/shop/server.py), asked as the console asks it."""
+
 import hashlib
 import http.client
 import json
@@ -16,12 +17,36 @@ import server  # noqa: E402
 
 # A made-up catalogue, as assets.py writes it.
 TITLES = [
-    {"id": "0001000146414141", "title1": "Made-up Quest<sup>TM</sup>", "title2": "", "console": "NES", "publisher": "Nobody",
-     "genre": "Action", "date": "1/2/2007", "points": "0", "players": "For 1 player", "rating": "E", "ratingdetails": "",
-     "thumbnail": "FFFD0001", "controllers": {"pictures": [], "lines": []}},
-    {"id": "0001000157414141", "title1": "Made-up Ware", "title2": "", "console": "WiiWare", "publisher": "Nobody",
-     "genre": "Puzzle", "date": "3/4/2009", "points": "800", "players": "", "rating": "", "ratingdetails": "",
-     "thumbnail": "FFFD0001", "controllers": {"pictures": [], "lines": []}},
+    {
+        "id": "0001000146414141",
+        "title1": "Made-up Quest<sup>TM</sup>",
+        "title2": "",
+        "console": "NES",
+        "publisher": "Nobody",
+        "genre": "Action",
+        "date": "1/2/2007",
+        "points": "0",
+        "players": "For 1 player",
+        "rating": "E",
+        "ratingdetails": "",
+        "thumbnail": "FFFD0001",
+        "controllers": {"pictures": [], "lines": []},
+    },
+    {
+        "id": "0001000157414141",
+        "title1": "Made-up Ware",
+        "title2": "",
+        "console": "WiiWare",
+        "publisher": "Nobody",
+        "genre": "Puzzle",
+        "date": "3/4/2009",
+        "points": "800",
+        "players": "",
+        "rating": "",
+        "ratingdetails": "",
+        "thumbnail": "FFFD0001",
+        "controllers": {"pictures": [], "lines": []},
+    },
 ]
 
 
@@ -80,7 +105,14 @@ class LocalServer(unittest.TestCase):
         response, _ = self.get("oss-auth.shop.wii.com", "/")
         self.assertEqual(response.status, 302)
         self.assertEqual(response.getheader("Location"), "/oss/serv/W_01.jsp")
-        for path in ("W_01.jsp", "W_03.jsp", "B_01.jsp?kind=wiiware", "B_02.jsp", "B_03.jsp?kind=vc", "W_04.jsp?what=owned"):
+        for path in (
+            "W_01.jsp",
+            "W_03.jsp",
+            "B_01.jsp?kind=wiiware",
+            "B_02.jsp",
+            "B_03.jsp?kind=vc",
+            "W_04.jsp?what=owned",
+        ):
             response, body = self.get("oss-auth.shop.wii.com", "/oss/serv/" + path)
             self.assertEqual(response.status, 200, path)
             self.assertIn("new wiiShop()", body, path)  # Every page stops the channel's connecting timer.

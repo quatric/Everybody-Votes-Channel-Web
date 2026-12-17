@@ -5,6 +5,7 @@ failure repeats. Instruction words are made up here. Nothing comes from a disc.
 
 Run this file directly to see every disagreement, not only whether there are any.
 """
+
 import random
 import re
 import shutil
@@ -17,14 +18,32 @@ from pathlib import Path
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE.parent / "recomp/translate"))
 
-from decode import (EXTENDED_4, EXTENDED_4_QUANTIZED, EXTENDED_4_SHORT, EXTENDED_19, EXTENDED_31, EXTENDED_59, EXTENDED_63,
-                    EXTENDED_63_SHORT, PRIMARY, name_of)
+from decode import (
+    EXTENDED_4,
+    EXTENDED_4_QUANTIZED,
+    EXTENDED_4_SHORT,
+    EXTENDED_19,
+    EXTENDED_31,
+    EXTENDED_59,
+    EXTENDED_63,
+    EXTENDED_63_SHORT,
+    PRIMARY,
+    name_of,
+)
 from emit import emit, emit_function, function_name
 
 RUNTIME = HERE.parent / "recomp/runtime"
 # The same meaning as the game's own build. Only the optimization differs, to compile quickly.
-FLAGS = ["-w", "-O1", "-fno-strict-aliasing", "-fwrapv", "-fsigned-char", "-ffp-contract=off",
-         f"-I{RUNTIME}", f"-I{HERE / 'c'}"]
+FLAGS = [
+    "-w",
+    "-O1",
+    "-fno-strict-aliasing",
+    "-fwrapv",
+    "-fsigned-char",
+    "-ffp-contract=off",
+    f"-I{RUNTIME}",
+    f"-I{HERE / 'c'}",
+]
 SEED = 20261102
 FORMS_PER_NAME = 10
 STATES = 200
@@ -33,9 +52,38 @@ ANY_NAN = 2
 # Branches run inside small programs below, as they need somewhere to go.
 BRANCHES = {"b", "bc", "bclr", "bcctr", "sc", "rfi"}
 # Which of two NaNs comes out of an operation depends on the order the C compiler chose.
-TWO_INPUT_MATH = {"fadd", "fadds", "fsub", "fsubs", "fmul", "fmuls", "fdiv", "fdivs", "fmadd", "fmadds", "fmsub", "fmsubs",
-                  "fnmadd", "fnmadds", "fnmsub", "fnmsubs", "ps_add", "ps_sub", "ps_mul", "ps_div", "ps_madd", "ps_msub",
-                  "ps_nmadd", "ps_nmsub", "ps_sum0", "ps_sum1", "ps_muls0", "ps_muls1", "ps_madds0", "ps_madds1"}
+TWO_INPUT_MATH = {
+    "fadd",
+    "fadds",
+    "fsub",
+    "fsubs",
+    "fmul",
+    "fmuls",
+    "fdiv",
+    "fdivs",
+    "fmadd",
+    "fmadds",
+    "fmsub",
+    "fmsubs",
+    "fnmadd",
+    "fnmadds",
+    "fnmsub",
+    "fnmsubs",
+    "ps_add",
+    "ps_sub",
+    "ps_mul",
+    "ps_div",
+    "ps_madd",
+    "ps_msub",
+    "ps_nmadd",
+    "ps_nmsub",
+    "ps_sum0",
+    "ps_sum1",
+    "ps_muls0",
+    "ps_muls1",
+    "ps_madds0",
+    "ps_madds1",
+}
 
 OPCODE_31 = {name: extended for extended, name in EXTENDED_31.items()}
 OPCODE_19 = {name: extended for extended, name in EXTENDED_19.items()}
@@ -44,8 +92,22 @@ OPCODE_59 = {name: extended for extended, name in EXTENDED_59.items()}
 OPCODE_63 = {name: extended for extended, name in {**EXTENDED_63, **EXTENDED_63_SHORT}.items()}
 PRIMARY_OPCODE = {name: primary for primary, name in PRIMARY.items()}
 
-CAN_OVERFLOW = {"add", "addc", "adde", "addze", "addme", "subf", "subfc", "subfe", "subfze", "subfme", "neg", "mullw",
-                "divw", "divwu"}
+CAN_OVERFLOW = {
+    "add",
+    "addc",
+    "adde",
+    "addze",
+    "addme",
+    "subf",
+    "subfc",
+    "subfe",
+    "subfze",
+    "subfme",
+    "neg",
+    "mullw",
+    "divw",
+    "divwu",
+}
 ONE_INPUT = {"addze", "addme", "subfze", "subfme", "neg"}
 INT_RECORD = {"mulhw", "mulhwu"}
 LOGIC = {"and", "or", "xor", "andc", "orc", "nor", "nand", "eqv", "slw", "srw", "sraw"}
@@ -53,9 +115,38 @@ ONE_REGISTER = {"cntlzw", "extsb", "extsh"}
 LOAD_NAMES = {"lwz", "lbz", "lhz", "lha", "lfs", "lfd", "lmw"}
 STORE_NAMES = {"stw", "stb", "sth", "stfs", "stfd", "stmw"}
 UPDATE_D = {"lwzu", "lbzu", "lhzu", "lhau", "lfsu", "lfdu", "stwu", "stbu", "sthu", "stfsu", "stfdu"}
-INDEXED_MEMORY = {"lwzx", "lbzx", "lhzx", "lhax", "lfsx", "lfdx", "stwx", "stbx", "sthx", "stfsx", "stfdx", "lwbrx", "lhbrx",
-                  "stwbrx", "sthbrx", "lwarx", "stwcx.", "stfiwx", "eciwx", "ecowx", "dcbz", "lswx", "stswx",
-                  "dcbf", "dcbi", "dcbst", "dcbt", "dcbtst", "dcba", "icbi"}
+INDEXED_MEMORY = {
+    "lwzx",
+    "lbzx",
+    "lhzx",
+    "lhax",
+    "lfsx",
+    "lfdx",
+    "stwx",
+    "stbx",
+    "sthx",
+    "stfsx",
+    "stfdx",
+    "lwbrx",
+    "lhbrx",
+    "stwbrx",
+    "sthbrx",
+    "lwarx",
+    "stwcx.",
+    "stfiwx",
+    "eciwx",
+    "ecowx",
+    "dcbz",
+    "lswx",
+    "stswx",
+    "dcbf",
+    "dcbi",
+    "dcbst",
+    "dcbt",
+    "dcbtst",
+    "dcba",
+    "icbi",
+}
 INDEXED_UPDATE = {"lwzux", "lbzux", "lhzux", "lhaux", "lfsux", "lfdux", "stwux", "stbux", "sthux", "stfsux", "stfdux"}
 SPECIAL_REGISTERS = [1, 8, 9, 22, 26, 27, 272, 273, 274, 275, 282, 287, 912, 913, 915, 919, 920, 921, 922, 1008, 1011]
 READ_ONLY_SPECIAL = [268, 269]
@@ -72,7 +163,7 @@ def spr_bits(number):
 
 
 def primary_word(name, d, a, immediate):
-    return PRIMARY_OPCODE[name] << 26 | d << 21 | a << 16 | immediate & 0xffff
+    return PRIMARY_OPCODE[name] << 26 | d << 21 | a << 16 | immediate & 0xFFFF
 
 
 def extended_word(primary, extended, d, a, b, rc=0):
@@ -106,7 +197,7 @@ class Forms:
         """Returns (word, base register, index register, flags)."""
         r, bit = self.register, lambda: self.rng.randrange(2)
         d, a, b, c, rc, plain = r(), r(), r(), r(), bit(), lambda word: (word, -1, -1, 0)
-        immediate = self.rng.choice([0, 1, -1, 0x7fff, -0x8000, self.rng.randrange(-0x8000, 0x8000)])
+        immediate = self.rng.choice([0, 1, -1, 0x7FFF, -0x8000, self.rng.randrange(-0x8000, 0x8000)])
         if name in ("addi", "addis", "addic", "addic.", "subfic", "mulli"):
             return plain(primary_word(name, d, a, immediate))
         if name in ("ori", "oris", "xori", "xoris", "andi.", "andis."):
@@ -166,7 +257,11 @@ class Forms:
         if name == "tlbie":
             return plain(form_31(name, 0, 0, b))
         if name in FIELDLESS:
-            return plain(extended_word(19 if name == "isync" else 31, (OPCODE_19 if name == "isync" else OPCODE_31)[name], 0, 0, 0))
+            return plain(
+                extended_word(
+                    19 if name == "isync" else 31, (OPCODE_19 if name == "isync" else OPCODE_31)[name], 0, 0, 0
+                )
+            )
         if name == "mcrf":
             return plain(extended_word(19, 0, self.rng.randrange(8) << 2, self.rng.randrange(8) << 2, 0))
         if name in CR_LOGIC:
@@ -180,7 +275,9 @@ class Forms:
         if name in ("mtfsb0", "mtfsb1"):
             return plain(extended_word(63, OPCODE_63[name], d, 0, 0, rc))
         if name == "mtfsfi":
-            return plain(63 << 26 | self.rng.randrange(8) << 23 | self.rng.randrange(16) << 12 | OPCODE_63[name] << 1 | rc)
+            return plain(
+                63 << 26 | self.rng.randrange(8) << 23 | self.rng.randrange(16) << 12 | OPCODE_63[name] << 1 | rc
+            )
         if name == "mcrfs":
             return plain(63 << 26 | self.rng.randrange(8) << 23 | self.rng.randrange(8) << 18 | OPCODE_63[name] << 1)
         if name == "mffs":
@@ -190,12 +287,27 @@ class Forms:
         if name in ("psq_l", "psq_st", "psq_lu", "psq_stu"):
             update = name in ("psq_lu", "psq_stu")
             base = r(avoid=(0,)) if update else self.rng.choice([0, a or 1, a or 1])
-            word = PRIMARY_OPCODE[name] << 26 | d << 21 | base << 16 | bit() << 15 | self.rng.randrange(8) << 12 | self.offset() & 0xfff
+            word = (
+                PRIMARY_OPCODE[name] << 26
+                | d << 21
+                | base << 16
+                | bit() << 15
+                | self.rng.randrange(8) << 12
+                | self.offset() & 0xFFF
+            )
             return word, base, -1, MEMORY
         if name in ("psq_lx", "psq_stx", "psq_lux", "psq_stux"):
             update = name in ("psq_lux", "psq_stux")
             base = r(avoid=(0, b)) if update else self.rng.choice([0, r(avoid=(0, b))])
-            word = 4 << 26 | d << 21 | base << 16 | b << 11 | bit() << 10 | self.rng.randrange(8) << 7 | OPCODE_4[name] << 1
+            word = (
+                4 << 26
+                | d << 21
+                | base << 16
+                | b << 11
+                | bit() << 10
+                | self.rng.randrange(8) << 7
+                | OPCODE_4[name] << 1
+            )
             return word, base, b, MEMORY
         if name == "dcbz_l":
             base = r(avoid=(0, b))
@@ -212,20 +324,39 @@ class Forms:
     def every_special(self, name):
         """Forms where a few field values mean something quite different, so chance won't do."""
         if name in ("mfspr", "mtspr", "mftb"):
-            pool = READ_ONLY_SPECIAL if name == "mftb" else SPECIAL_REGISTERS + (READ_ONLY_SPECIAL if name == "mfspr" else WRITE_ONLY_SPECIAL)
+            pool = (
+                READ_ONLY_SPECIAL
+                if name == "mftb"
+                else SPECIAL_REGISTERS + (READ_ONLY_SPECIAL if name == "mfspr" else WRITE_ONLY_SPECIAL)
+            )
             return [(31 << 26 | self.register() << 21 | spr_bits(n) | OPCODE_31[name] << 1, -1, -1, 0) for n in pool]
         if name in ("mtfsb0", "mtfsb1"):
-            return [(extended_word(63, OPCODE_63[name], bit, 0, 0, rc), -1, -1, 0) for bit in range(32) for rc in (0, 1)]
+            return [
+                (extended_word(63, OPCODE_63[name], bit, 0, 0, rc), -1, -1, 0) for bit in range(32) for rc in (0, 1)
+            ]
         if name == "mtfsfi":
-            return [(63 << 26 | field << 23 | self.rng.randrange(16) << 12 | OPCODE_63[name] << 1, -1, -1, 0) for field in range(8)]
+            return [
+                (63 << 26 | field << 23 | self.rng.randrange(16) << 12 | OPCODE_63[name] << 1, -1, -1, 0)
+                for field in range(8)
+            ]
         if name == "mcrfs":
-            return [(63 << 26 | self.rng.randrange(8) << 23 | field << 18 | OPCODE_63[name] << 1, -1, -1, 0) for field in range(8)]
+            return [
+                (63 << 26 | self.rng.randrange(8) << 23 | field << 18 | OPCODE_63[name] << 1, -1, -1, 0)
+                for field in range(8)
+            ]
         if name == "mtfsf":
-            return [(63 << 26 | 1 << field << 17 | self.register() << 11 | OPCODE_63[name] << 1, -1, -1, 0) for field in range(8)]
+            return [
+                (63 << 26 | 1 << field << 17 | self.register() << 11 | OPCODE_63[name] << 1, -1, -1, 0)
+                for field in range(8)
+            ]
         if name in ("lswi", "stswi"):
             return [(form_31(name, self.register(), 3, count), 3, -1, MEMORY) for count in (0, 1, 2, 3, 4, 7)]
         if name == "srawi":
-            return [(form_31(name, self.register(), self.register(), amount, rc), -1, -1, 0) for amount in (0, 1, 31) for rc in (0, 1)]
+            return [
+                (form_31(name, self.register(), self.register(), amount, rc), -1, -1, 0)
+                for amount in (0, 1, 31)
+                for rc in (0, 1)
+            ]
         return []
 
     def float_form(self, primary, extended, name, d, a, b, c, rc):
@@ -294,11 +425,11 @@ class Assembler:
         self.labels[name] = self.at
 
     def branch(self, target, link=0):
-        self.fixups.append((self.at, target, 18 << 26 | link, 0x3fffffc))
+        self.fixups.append((self.at, target, 18 << 26 | link, 0x3FFFFFC))
         self.word(0)
 
     def conditional(self, bo, bi, target, link=0):
-        self.fixups.append((self.at, target, 16 << 26 | bo << 21 | bi << 16 | link, 0xfffc))
+        self.fixups.append((self.at, target, 16 << 26 | bo << 21 | bi << 16 | link, 0xFFFC))
         self.word(0)
 
     def li(self, d, value):
@@ -329,7 +460,7 @@ class Assembler:
         self.blr()
 
     def blr(self):
-        self.word(0x4e800020)
+        self.word(0x4E800020)
 
     def finish(self):
         for at, target, base, field in self.fixups:
@@ -338,7 +469,7 @@ class Assembler:
                 high = destination >> 16
                 self.words[at] = base | high
             elif field == "low":
-                self.words[at] = base | destination & 0xffff
+                self.words[at] = base | destination & 0xFFFF
             else:
                 self.words[at] = base | (destination - at) & field
         return self.words
@@ -473,7 +604,7 @@ def return_from_interrupt(a):
     a.load_address(4, "other")
     a.move_to_special(26, 4)
     a.move_to_special(27, 5)
-    a.word(0x4c000064)  # rfi
+    a.word(0x4C000064)  # rfi
     a.mark_end = a.at
     a.label("other")
     a.addi(3, 3, 7)
@@ -499,11 +630,21 @@ def programs():
         made.append((f"bclr_{bo}", lambda a, bo=bo: conditional_return(a, bo, 5), False))
     for bo in (4, 12, 20):
         for link in (0, 1):
-            made.append((f"bcctr_{bo}_{link}", lambda a, bo=bo, link=link: conditional_count_jump(a, bo, 6, link), False))
-    made += [("blrl", link_register_call, False), ("count_loop", count_loop, True), ("compare_loop", compare_loop, True),
-             ("nested_calls", nested_calls, True), ("recursion", recursion, True), ("tail_jump", tail_jump, False),
-             ("fall_through", fall_into_next_function, False), ("sc", system_call_and_return, False),
-             ("rfi", return_from_interrupt, False), ("bl_next", read_own_address, False)]
+            made.append(
+                (f"bcctr_{bo}_{link}", lambda a, bo=bo, link=link: conditional_count_jump(a, bo, 6, link), False)
+            )
+    made += [
+        ("blrl", link_register_call, False),
+        ("count_loop", count_loop, True),
+        ("compare_loop", compare_loop, True),
+        ("nested_calls", nested_calls, True),
+        ("recursion", recursion, True),
+        ("tail_jump", tail_jump, False),
+        ("fall_through", fall_into_next_function, False),
+        ("sc", system_call_and_return, False),
+        ("rfi", return_from_interrupt, False),
+        ("bl_next", read_own_address, False),
+    ]
     return made
 
 
@@ -535,7 +676,9 @@ def generate_programs():
         code.append(f"static const uint32_t words_{index}[] = {{{', '.join(f'0x{words[a]:08x}u' for a in ordered)}}};")
         table = ", ".join(f"{{0x{a:x}u, {function_name(a)}}}" for a in sorted(all_starts))
         code.append(f"static const Function functions_{index}[] = {{{table}}};")
-        rows.append(f'{{"{name}", 0x{start:x}u, words_{index}, {len(ordered)}, alone_{index}, functions_{index}, {len(all_starts)}, {int(compare_polls)}}}')
+        rows.append(
+            f'{{"{name}", 0x{start:x}u, words_{index}, {len(ordered)}, alone_{index}, functions_{index}, {len(all_starts)}, {int(compare_polls)}}}'
+        )
     return code, rows
 
 
@@ -568,8 +711,24 @@ def run_differential(cases, folder, with_programs=True, translate=emit, states=S
     generated = Path(folder) / "cases.c"
     generated.write_text(source)
     program = Path(folder) / "differential"
-    subprocess.run(["clang", str(generated), str(HERE / "c/differential.c"), str(RUNTIME / "interp.c"), str(RUNTIME / "quantized.c"),
-                    str(RUNTIME / "guest_memory.c"), str(RUNTIME / "memory_watch.c"), *FLAGS, "-lm", "-o", str(program)], check=True, capture_output=True, text=True)
+    subprocess.run(
+        [
+            "clang",
+            str(generated),
+            str(HERE / "c/differential.c"),
+            str(RUNTIME / "interp.c"),
+            str(RUNTIME / "quantized.c"),
+            str(RUNTIME / "guest_memory.c"),
+            str(RUNTIME / "memory_watch.c"),
+            *FLAGS,
+            "-lm",
+            "-o",
+            str(program),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
     result = subprocess.run([str(program), str(states)], capture_output=True, text=True, timeout=120)
     if result.returncode:
         raise RuntimeError(f"the driver failed ({result.returncode}): {result.stdout[-2000:]}{result.stderr[-2000:]}")
@@ -601,9 +760,13 @@ class Differential(unittest.TestCase):
         self.assertEqual(summary["bad_forms"] + summary["bad_programs"] + summary["bad_decoding"], 0)
 
     def test_a_wrong_translation_is_caught(self):
-        wrong = {"add": lambda text: text.replace("+", "-", 1), "lwz": lambda text: text.replace("rd32", "rd16"),
-                 "fadds": lambda text: text.replace("cpu.p[", "cpu.f[", 1), "ps_merge10": lambda text: text.replace("cpu.p", "cpu.f", 1),
-                 "stwu": lambda text: re.sub(r" cpu\.r\[\d+\] = e;", "", text)}
+        wrong = {
+            "add": lambda text: text.replace("+", "-", 1),
+            "lwz": lambda text: text.replace("rd32", "rd16"),
+            "fadds": lambda text: text.replace("cpu.p[", "cpu.f[", 1),
+            "ps_merge10": lambda text: text.replace("cpu.p", "cpu.f", 1),
+            "stwu": lambda text: re.sub(r" cpu\.r\[\d+\] = e;", "", text),
+        }
 
         def translate(address, word, name):
             return wrong[name](emit(address, word, name))

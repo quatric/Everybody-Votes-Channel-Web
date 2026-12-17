@@ -6,6 +6,7 @@ Usage: recomp/tools/extract_disc.py "path/to/game.rvz" [--force] [--into FOLDER]
 Reads ISO, RVZ and WBFS images with nodtool. It uses an installed nodtool, or downloads
 a pinned version once and checks it. An existing folder is reused unless --force is given.
 """
+
 import argparse
 import hashlib
 import platform
@@ -19,21 +20,19 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 TOOL_FOLDER = ROOT / ".tools"
-MIN_FREE_BYTES = 3 * 1024 ** 3
+MIN_FREE_BYTES = 3 * 1024**3
 
 NODTOOL_VERSION = "v2.0.0-alpha.12"
 NODTOOL_URL = "https://github.com/encounter/nod/releases/download/{version}/{asset}"
 NODTOOL_BUILDS = {
-    ("Darwin", "x86_64"): ("nodtool-macos-x86_64",
-                           "d1e7ba904c2e557fafbd3bf2d9b75a7901a2bf1568c0fb3a505fca0f30b0a833"),
-    ("Darwin", "arm64"): ("nodtool-macos-arm64",
-                          "524c0b27c0c4289e435df4474d288ea7e63d6a34814cc7c650231688dd1e53b4"),
-    ("Linux", "x86_64"): ("nodtool-linux-x86_64",
-                          "ee8345c004248eb82a86dd0c6068e0fcf3dc75baf68d18fe949bf4589822f5a5"),
-    ("Linux", "aarch64"): ("nodtool-linux-aarch64",
-                           "33e801c0e4aee7e714ad84e89521f50e2f79005571b9d4779b695e44ea21ff99"),
-    ("Windows", "x86_64"): ("nodtool-windows-x86_64.exe",
-                            "f65de62c44f0ad5d179eff85bd1e92099713ffacbf717f651fb761129a25c7bc"),
+    ("Darwin", "x86_64"): ("nodtool-macos-x86_64", "d1e7ba904c2e557fafbd3bf2d9b75a7901a2bf1568c0fb3a505fca0f30b0a833"),
+    ("Darwin", "arm64"): ("nodtool-macos-arm64", "524c0b27c0c4289e435df4474d288ea7e63d6a34814cc7c650231688dd1e53b4"),
+    ("Linux", "x86_64"): ("nodtool-linux-x86_64", "ee8345c004248eb82a86dd0c6068e0fcf3dc75baf68d18fe949bf4589822f5a5"),
+    ("Linux", "aarch64"): ("nodtool-linux-aarch64", "33e801c0e4aee7e714ad84e89521f50e2f79005571b9d4779b695e44ea21ff99"),
+    ("Windows", "x86_64"): (
+        "nodtool-windows-x86_64.exe",
+        "f65de62c44f0ad5d179eff85bd1e92099713ffacbf717f651fb761129a25c7bc",
+    ),
 }
 
 

@@ -1,5 +1,6 @@
 """Disc in, game out: the two build tiers, the profile that picks them, swapping an image's
 native code, and add_game.py's own steps. Made-up data only."""
+
 import os
 import shutil
 import struct
@@ -20,7 +21,7 @@ import make_disc  # noqa: E402
 from decode import Program  # noqa: E402
 from test_recomp_disc import made_up_disc  # noqa: E402
 
-BLR = 0x4e800020
+BLR = 0x4E800020
 CODE_AT = 0x80004000
 
 
@@ -92,11 +93,17 @@ class Tiers(Folder):
         (build / "generated").mkdir(parents=True)
         for name in ("part0000.c", "cold0000.c", "table.c"):
             (build / "generated" / name).write_text("")
-        subprocess.run([sys.executable, str(HERE.parent / "recomp/translate/build_file.py"), str(build)],
-                       check=True, capture_output=True)
+        subprocess.run(
+            [sys.executable, str(HERE.parent / "recomp/translate/build_file.py"), str(build)],
+            check=True,
+            capture_output=True,
+        )
         rules = (build / "build.ninja").read_text()
-        flags = {line.split(": cc generated/")[1]: following.split()[2]
-                 for line, following in zip(rules.splitlines(), rules.splitlines()[1:]) if ": cc generated/" in line}
+        flags = {
+            line.split(": cc generated/")[1]: following.split()[2]
+            for line, following in zip(rules.splitlines(), rules.splitlines()[1:])
+            if ": cc generated/" in line
+        }
         self.assertEqual(flags, {"cold0000.c": "-O2", "part0000.c": "-O2", "table.c": "-O2"})
 
 
@@ -104,14 +111,33 @@ class Tiers(Folder):
 class Profile(Folder):
     def test_counts_add_up_across_runs_and_restart_for_another_program(self):
         program = self.folder / "program"
-        subprocess.run(["clang", str(HERE / "c/test_profile.c"), str(RUNTIME / "profile.c"), "-w", "-O1", f"-I{RUNTIME}",
-                        f"-I{HERE}", "-lpthread", "-o", str(program)], check=True, capture_output=True)
+        subprocess.run(
+            [
+                "clang",
+                str(HERE / "c/test_profile.c"),
+                str(RUNTIME / "profile.c"),
+                "-w",
+                "-O1",
+                f"-I{RUNTIME}",
+                f"-I{HERE}",
+                "-lpthread",
+                "-o",
+                str(program),
+            ],
+            check=True,
+            capture_output=True,
+        )
         data = self.folder / "data"
         saved = data / "00010004-54455354/profile.txt"
 
         def run(stage):
-            result = subprocess.run([str(program), stage], capture_output=True, text=True, timeout=20,
-                                    env={**os.environ, "WII_RECOMP_TITLE_DATA": str(data)})
+            result = subprocess.run(
+                [str(program), stage],
+                capture_output=True,
+                text=True,
+                timeout=20,
+                env={**os.environ, "WII_RECOMP_TITLE_DATA": str(data)},
+            )
             self.assertEqual(result.stdout, "ok\n", result.stdout + result.stderr)
             return saved.read_text().splitlines()
 
@@ -124,13 +150,33 @@ class Profile(Folder):
 class Recipes(Folder):
     def test_recipes_are_kept_built_at_start_and_merged_with_the_disc(self):
         program = self.folder / "program"
-        subprocess.run(["clang", str(HERE / "c/test_recipes.c"), str(RUNTIME / "gx_recipes.c"), str(RUNTIME / "profile.c"), "-w", "-O1",
-                        f"-I{RUNTIME}", f"-I{HERE}", "-lpthread", "-o", str(program)], check=True, capture_output=True)
+        subprocess.run(
+            [
+                "clang",
+                str(HERE / "c/test_recipes.c"),
+                str(RUNTIME / "gx_recipes.c"),
+                str(RUNTIME / "profile.c"),
+                "-w",
+                "-O1",
+                f"-I{RUNTIME}",
+                f"-I{HERE}",
+                "-lpthread",
+                "-o",
+                str(program),
+            ],
+            check=True,
+            capture_output=True,
+        )
         data = self.folder / "data"
 
         def run(stage, built_at_start, held_after):
-            result = subprocess.run([str(program), stage, str(built_at_start), str(held_after)], capture_output=True, text=True,
-                                    timeout=20, env={**os.environ, "WII_RECOMP_TITLE_DATA": str(data)})
+            result = subprocess.run(
+                [str(program), stage, str(built_at_start), str(held_after)],
+                capture_output=True,
+                text=True,
+                timeout=20,
+                env={**os.environ, "WII_RECOMP_TITLE_DATA": str(data)},
+            )
             self.assertEqual(result.stdout, "ok\n", stage + ": " + result.stdout + result.stderr)
 
         run("first", 0, 3)  # Nothing yet; three pipelines drawn with.
@@ -153,8 +199,8 @@ class SwapNative(Folder):
 
     def native(self, image):
         rows = make_disc.read_table(image)
-        (kind, _, at, size, name), = [row for row in rows if row[0] == make_disc.NATIVE]
-        return name, image.read_bytes()[at:at + size]
+        ((kind, _, at, size, name),) = [row for row in rows if row[0] == make_disc.NATIVE]
+        return name, image.read_bytes()[at : at + size]
 
     def test_native_code_is_swapped_and_the_disc_kept(self):
         first, second = self.folder / "first.so", self.folder / "second.so"
@@ -233,8 +279,11 @@ class AddGame(Folder):
     def test_recipes_from_every_copy_merge_once_each_newest_version_only(self):
         def copy(version, *records):
             return add_game.RECIPE_HEADER.pack(b"WRSR", version, 4, 0x10004, 0x54455354, 0, 0, 0) + b"".join(records)
+
         merged = self.folder / "shaders.bin"
-        count = add_game.merge_recipes([copy(1, b"aaaa", b"bbbb"), copy(1, b"bbbb", b"cccc"), copy(0, b"oldd"), b"junk"], merged)
+        count = add_game.merge_recipes(
+            [copy(1, b"aaaa", b"bbbb"), copy(1, b"bbbb", b"cccc"), copy(0, b"oldd"), b"junk"], merged
+        )
         self.assertEqual(count, 3)
         self.assertEqual(merged.read_bytes(), copy(1, b"aaaa", b"bbbb", b"cccc"))
         self.assertEqual(add_game.merge_recipes([b"junk"], merged), 0)

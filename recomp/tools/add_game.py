@@ -31,6 +31,7 @@ disc, such as the Mii Channel (00010002-48414341). It builds in recomp/build-<ti
 the same way, and is installed in each console's titles/ folder, where the Wii Menu
 starts it. Run it again after playing for the second, faster build, as with a disc.
 """
+
 import argparse
 import json
 import os
@@ -113,7 +114,17 @@ def run(step, command, cwd=None):
 def extract(image):
     """Extracts an image into a game's build folder, named after the ID found inside."""
     incoming = RECOMP / "build-incoming"
-    run("extract the disc", [sys.executable, str(RECOMP / "tools/extract_disc.py"), str(image), "--into", str(incoming / "disc"), "--force"])
+    run(
+        "extract the disc",
+        [
+            sys.executable,
+            str(RECOMP / "tools/extract_disc.py"),
+            str(image),
+            "--into",
+            str(incoming / "disc"),
+            "--force",
+        ],
+    )
     disc = incoming / "disc"
     check_disc(disc)
     build = RECOMP / f"build-{game_id(disc)}"
@@ -131,7 +142,10 @@ def prepare_channel(storage, key):
         fail(f"{storage} has no title {key} installed")
     build = RECOMP / f"build-{key}"
     disc = build / "disc"
-    run("write the channel's program", [sys.executable, str(RECOMP / "translate/prepare_title.py"), str(storage), high, low, str(disc)])
+    run(
+        "write the channel's program",
+        [sys.executable, str(RECOMP / "translate/prepare_title.py"), str(storage), high, low, str(disc)],
+    )
     return build, disc
 
 
@@ -176,7 +190,9 @@ def find_game(source):
 def recorded(key, name, consoles):
     """Every copy of a title's data file the consoles wrote: beside the console program for
     direct play, and in each console folder's cache for play from the Wii Menu."""
-    places = [CONSOLE_BUILD / "title-data" / key / name] + [Path(folder) / "cache/titles" / key / name for folder in consoles]
+    places = [CONSOLE_BUILD / "title-data" / key / name] + [
+        Path(folder) / "cache/titles" / key / name for folder in consoles
+    ]
     return [path for path in places if path.is_file()]
 
 
@@ -204,7 +220,7 @@ def merge_recipes(sources, into):
         if len(data) >= RECIPE_HEADER.size:
             magic, version, record_bytes, *_ = RECIPE_HEADER.unpack_from(data)
             if magic == b"WRSR" and record_bytes:
-                copies.append((version, data[:RECIPE_HEADER.size], record_bytes, data))
+                copies.append((version, data[: RECIPE_HEADER.size], record_bytes, data))
     if not copies:
         into.unlink(missing_ok=True)
         return 0
@@ -214,7 +230,7 @@ def merge_recipes(sources, into):
         if header != newest:
             continue
         for at in range(RECIPE_HEADER.size, len(data) - record_bytes + 1, record_bytes):
-            record = data[at:at + record_bytes]
+            record = data[at : at + record_bytes]
             if record not in seen:
                 seen.add(record)
                 records.append(record)
@@ -233,7 +249,10 @@ def pack(disc, image, library, shaders):
         swapped = False  # Not a readable image; pack it whole below.
     if not swapped:
         make_disc.write_image(disc, image, natives, shaders)
-    print(f"   {'swapped the native code in' if swapped else 'packed'} {image}: {time.monotonic() - started:.0f} s", flush=True)
+    print(
+        f"   {'swapped the native code in' if swapped else 'packed'} {image}: {time.monotonic() - started:.0f} s",
+        flush=True,
+    )
 
 
 def insert(image, console):
@@ -258,19 +277,30 @@ def insert(image, console):
 
 
 def main():
-    parser = argparse.ArgumentParser(usage=__doc__.split("\n\n")[1].removeprefix("Usage: "), description=__doc__.split("\n")[0])
+    parser = argparse.ArgumentParser(
+        usage=__doc__.split("\n\n")[1].removeprefix("Usage: "), description=__doc__.split("\n")[0]
+    )
     parser.add_argument("source", help="a disc image, an extracted disc folder, or the ID of a game added before")
-    parser.add_argument("--console", action="append", default=[], help="a console folder to put the game in, and to read its runs from")
-    parser.add_argument("--fifo-breakpoints", action="store_true", help="for games that keep several frames in the FIFO; remembered")
-    parser.add_argument("--scale", help="the picture's size against the Wii's for this game, such as 3/2, or default; remembered")
+    parser.add_argument(
+        "--console", action="append", default=[], help="a console folder to put the game in, and to read its runs from"
+    )
+    parser.add_argument(
+        "--fifo-breakpoints", action="store_true", help="for games that keep several frames in the FIFO; remembered"
+    )
+    parser.add_argument(
+        "--scale", help="the picture's size against the Wii's for this game, such as 3/2, or default; remembered"
+    )
     parser.add_argument("--no-pack", action="store_true", help="build the native code but don't pack a disc image")
     parser.add_argument("--jobs", type=int, default=os.cpu_count(), help="compiles at once")
     parser.add_argument("--nand", help="a Wii storage folder the title is installed in, for a channel")
     options = parser.parse_args()
 
     started = time.monotonic()
-    channel = options.nand or (RECOMP / f"build-{options.source}" / "settings.json").is_file() and \
-        json.loads((RECOMP / f"build-{options.source}" / "settings.json").read_text()).get("nand")
+    channel = (
+        options.nand
+        or (RECOMP / f"build-{options.source}" / "settings.json").is_file()
+        and json.loads((RECOMP / f"build-{options.source}" / "settings.json").read_text()).get("nand")
+    )
     if channel:
         if not options.console and not (RECOMP / f"build-{options.source}" / "settings.json").is_file():
             fail("a channel needs --console, the console to install it in")
@@ -288,7 +318,9 @@ def main():
         settings.pop("scale", None)
     elif options.scale:
         settings["scale"] = options.scale
-    settings["consoles"] = sorted(set(settings.get("consoles", [])) | {str(Path(folder).resolve()) for folder in options.console})
+    settings["consoles"] = sorted(
+        set(settings.get("consoles", [])) | {str(Path(folder).resolve()) for folder in options.console}
+    )
     build.mkdir(exist_ok=True)
     (build / "settings.json").write_text(json.dumps(settings, indent=2) + "\n")
     print(f"{code} (title {key}) from {disc}")
@@ -307,8 +339,16 @@ def main():
     run("compile the console", ["ninja", "-j", str(options.jobs), PROGRAM], cwd=CONSOLE_BUILD)
     # A GameCube game reads its controllers through the serial interface, not Bluetooth.
     bluetooth = [] if discs.is_gamecube_folder(disc) else ["--virtual-bluetooth"]
-    emit = [sys.executable, str(RECOMP / "translate/emit.py"), str(disc / "sys/main.dol"), str(build / "generated"),
-            "--all-code", *bluetooth, "--profile", str(profile)]
+    emit = [
+        sys.executable,
+        str(RECOMP / "translate/emit.py"),
+        str(disc / "sys/main.dol"),
+        str(build / "generated"),
+        "--all-code",
+        *bluetooth,
+        "--profile",
+        str(profile),
+    ]
     emit += ["--fifo-breakpoints"] if settings["fifo_breakpoints"] else []
     emit += ["--scale", settings["scale"]] if settings.get("scale") else []
     for path in discovered:
@@ -321,9 +361,11 @@ def main():
     if channel:
         for console in settings["consoles"]:
             install(build, disc, key, console)
-        print(f"\n{key} is ready in {time.monotonic() - started:.0f} s. Start it from the Wii Menu, or with:\n"
-              f"  {CONSOLE_BUILD.relative_to(ROOT) / PROGRAM} --console <console> --title {key}\n"
-              "Run this again after playing to add what the game ran: code it found and the shaders it drew with.")
+        print(
+            f"\n{key} is ready in {time.monotonic() - started:.0f} s. Start it from the Wii Menu, or with:\n"
+            f"  {CONSOLE_BUILD.relative_to(ROOT) / PROGRAM} --console <console> --title {key}\n"
+            "Run this again after playing to add what the game ran: code it found and the shaders it drew with."
+        )
         return
     if options.no_pack:
         print(f"\n{code} is built in {build / LIBRARY}: {time.monotonic() - started:.0f} s in all")
@@ -335,16 +377,20 @@ def main():
         carried = [make_disc.read_shaders(image)] if image.is_file() else []
     except SystemExit:
         pass  # Not a readable image: it's packed again whole.
-    sources = [path.read_bytes() for path in recorded(key, "shaders.bin", settings["consoles"])] + [data for data in carried if data]
+    sources = [path.read_bytes() for path in recorded(key, "shaders.bin", settings["consoles"])] + [
+        data for data in carried if data
+    ]
     count = merge_recipes(sources, shaders)
     if count:
         print(f"carrying {count} shader recipes, so the first picture waits for them rather than play")
     pack(disc, image, build / LIBRARY, shaders if count else None)
     for console in settings["consoles"]:
         insert(image, console)
-    print(f"\n{code} is ready in {time.monotonic() - started:.0f} s. Play it with:\n"
-          f"  {CONSOLE_BUILD.relative_to(ROOT) / PROGRAM} {image.relative_to(ROOT)}\n"
-          "Run this again after playing to add what the game ran: code it found and the shaders it drew with.")
+    print(
+        f"\n{code} is ready in {time.monotonic() - started:.0f} s. Play it with:\n"
+        f"  {CONSOLE_BUILD.relative_to(ROOT) / PROGRAM} {image.relative_to(ROOT)}\n"
+        "Run this again after playing to add what the game ran: code it found and the shaders it drew with."
+    )
 
 
 if __name__ == "__main__":

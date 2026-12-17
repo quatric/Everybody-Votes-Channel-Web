@@ -1,4 +1,5 @@
 """Every gap the runtime can report names a row of docs/hardware_inventory.md."""
+
 import importlib.util
 import re
 import subprocess
@@ -39,10 +40,16 @@ class Gaps(unittest.TestCase):
     def test_report_ranks_by_runs_and_separates_strays(self):
         with tempfile.TemporaryDirectory() as folder:
             first, second = Path(folder) / "a.txt", Path(folder) / "b.txt"
-            first.write_text("# id detail count first_lr\ncpu.dsi_isi 0x0 3 0x0\ncpu.program_trap_illegal 0x0 1 0x0\nunlisted.ios.file 0x6 1 0x0\n")
+            first.write_text(
+                "# id detail count first_lr\ncpu.dsi_isi 0x0 3 0x0\ncpu.program_trap_illegal 0x0 1 0x0\nunlisted.ios.file 0x6 1 0x0\n"
+            )
             second.write_text("cpu.program_trap_illegal 0x4 2 0x0\ncpu.divwu 0x0 1 0x0\n")
-            out = subprocess.run([sys.executable, str(REPORT), f"menu={first}", f"game={second}"], capture_output=True, text=True,
-                                 check=True).stdout
+            out = subprocess.run(
+                [sys.executable, str(REPORT), f"menu={first}", f"game={second}"],
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout
         close = out.split("## Gaps to close")[1].split("##")[0]
         self.assertLess(close.index("`cpu.program_trap_illegal`"), close.index("`cpu.dsi_isi`"))  # Two runs beat one.
         self.assertIn("| `cpu.program_trap_illegal` | missing | game, menu | 3 | 0x0, 0x4 |", close)

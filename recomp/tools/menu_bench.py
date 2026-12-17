@@ -10,6 +10,7 @@ whether the scene passes: at least 59 frames a second, no frame over 25 ms. With
 --shots, it saves the picture at the end of each scene, to check the tour went where
 it should. Code without a native translation stops the run, as it should never run.
 """
+
 import argparse
 import os
 import re
@@ -29,7 +30,7 @@ SETTLE_SECONDS, PASS_FPS, PASS_WORST_MS = 2, 59, 25
 GRID_DISC, GRID_OPTIONS, GRID_MAIL = (-0.64, -0.58), (-0.76, 0.68), (0.76, 0.69)
 GRID_NEXT_PAGE, GRID_BACK_PAGE = (0.93, -0.17), (-0.93, -0.17)
 OPTIONS_DATA, OPTIONS_SETTINGS = (-0.5, -0.04), (0.5, -0.04)
-BACK_BUTTON = (-0.5, 0.78)       # Bottom left on the options, settings and disc channel screens.
+BACK_BUTTON = (-0.5, 0.78)  # Bottom left on the options, settings and disc channel screens.
 SETTINGS_NEXT_PAGE = (0.81, -0.05)
 
 
@@ -63,6 +64,7 @@ def screen_locked():
     """macOS slows apps it can't show, so a locked screen makes the numbers meaningless."""
     import ctypes
     import ctypes.util
+
     graphics = ctypes.cdll.LoadLibrary(ctypes.util.find_library("CoreGraphics"))
     foundation = ctypes.cdll.LoadLibrary(ctypes.util.find_library("CoreFoundation"))
     graphics.CGSessionCopyCurrentDictionary.restype = ctypes.c_void_p
@@ -116,11 +118,27 @@ def main():
 
     with tempfile.TemporaryDirectory() as folder:
         saves, pipe = os.path.join(folder, "nand"), os.path.join(folder, "control")
-        shutil.copytree(os.path.abspath(options.nand) if options.nand else os.path.join(build, "console", "nand"), saves)
-        env = dict(os.environ, WII_RECOMP_RENDERER=options.renderer, WII_RECOMP_ACTIVITY="1", WII_RECOMP_SAVES=saves,
-                   WII_RECOMP_CONTROL=pipe, WII_RECOMP_MUTE="1", WII_RECOMP_NATIVE_ONLY="1")
-        menu = subprocess.Popen([os.path.join(build, "wii-recomp"), "disc/sys"], cwd=build, env=env,
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+        shutil.copytree(
+            os.path.abspath(options.nand) if options.nand else os.path.join(build, "console", "nand"), saves
+        )
+        env = dict(
+            os.environ,
+            WII_RECOMP_RENDERER=options.renderer,
+            WII_RECOMP_ACTIVITY="1",
+            WII_RECOMP_SAVES=saves,
+            WII_RECOMP_CONTROL=pipe,
+            WII_RECOMP_MUTE="1",
+            WII_RECOMP_NATIVE_ONLY="1",
+        )
+        menu = subprocess.Popen(
+            [os.path.join(build, "wii-recomp"), "disc/sys"],
+            cwd=build,
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            errors="replace",
+        )
 
         def read():
             for line in menu.stdout:

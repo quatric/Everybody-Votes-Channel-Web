@@ -23,8 +23,11 @@ def run(game):
             menu.press_back_to_grid()
             continue
         menu.click_words(screen, "Start")
-        found = game.wait_for(r"^(console: starting (\w+-\w+)|gap: ios.launch_untranslated_title .*)$", 60,
-                              f"square {index}'s channel starting")
+        found = game.wait_for(
+            r"^(console: starting (\w+-\w+)|gap: ios.launch_untranslated_title .*)$",
+            60,
+            f"square {index}'s channel starting",
+        )
         if found.group(2):
             started.append(found.group(2))
             game.wait_for(r"^second \d+:", 60, "the channel drawing")
