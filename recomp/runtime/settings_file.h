@@ -6,7 +6,8 @@
 
 // Called for each key, with its section ("" before the first). Returns 0 if the key or
 // its value isn't one it knows, after writing why into `why`.
-typedef int (*SettingsKey)(void *context, const char *section, const char *key, const char *value, char *why, size_t why_bytes);
+typedef int (*SettingsKey)(void *context, const char *section, const char *key, const char *value, char *why,
+                           size_t why_bytes);
 
 // Returns 0, or the number of the first line that's wrong, with why in `error`.
 int settings_parse(const char *text, SettingsKey on_key, void *context, char *error, size_t error_bytes);

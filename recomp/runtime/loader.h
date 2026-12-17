@@ -5,9 +5,9 @@
 
 // What starting a program needs: the program file, the disc header and the disc's file table.
 typedef struct {
-  uint8_t header[0x440];
-  uint8_t *program, *table;
-  size_t program_bytes, table_bytes;
+    uint8_t header[0x440];
+    uint8_t *program, *table;
+    size_t program_bytes, table_bytes;
 } Boot;
 
 // From a folder holding boot.bin, main.dol and fst.bin, as an extracted disc's or a
@@ -15,5 +15,5 @@ typedef struct {
 void boot_from_folder(const char *folder, Boot *boot);
 void boot_from_disc(Boot *boot);
 
-uint32_t load_program(const Boot *boot);  // Returns the entry point.
+uint32_t load_program(const Boot *boot); // Returns the entry point.
 void set_up_low_memory(const Boot *boot);

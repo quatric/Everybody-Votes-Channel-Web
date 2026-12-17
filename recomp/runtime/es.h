@@ -8,8 +8,8 @@
 enum { ES_EINVAL = -1017 };
 
 typedef struct {
-  uint32_t code, inputs, outputs;
-  int (*run)(const IosVectors *vectors);
+    uint32_t code, inputs, outputs;
+    int (*run)(const IosVectors *vectors);
 } EsRequest;
 
 // Requests about installed titles, from es_titles.c. Ends with an empty entry.

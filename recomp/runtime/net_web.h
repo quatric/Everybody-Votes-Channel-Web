@@ -30,15 +30,15 @@ int web_getsockopt(int fd, int level, int name, void *value, socklen_t *length);
 int web_fcntl(int fd, int command, ...);
 
 #ifndef NET_WEB_NO_RENAME
-#define socket web_socket
+#define socket     web_socket
 #define socketpair web_socketpair
-#define connect web_connect
-#define recv web_recv
-#define send web_send
-#define poll web_poll
-#define close web_close
-#define shutdown web_shutdown
+#define connect    web_connect
+#define recv       web_recv
+#define send       web_send
+#define poll       web_poll
+#define close      web_close
+#define shutdown   web_shutdown
 #define getsockopt web_getsockopt
-#define fcntl web_fcntl
+#define fcntl      web_fcntl
 #endif
 #endif
