@@ -1,4 +1,5 @@
 """Writes tiny FIFO recordings, plays them through recomp/tools/replay and checks the pictures."""
+
 import importlib.util
 import os
 import shutil
@@ -18,7 +19,7 @@ VULKAN_SDK = os.environ.get("VULKAN_SDK") or str(HERE.parent / "recomp/build/vul
 SCALE = 2  # The Makefile's own default.
 WIDTH, HEIGHT = 640, 456
 
-FILE_ID = 0x0d01f1f0
+FILE_ID = 0x0D01F1F0
 BP_WORDS, CP_WORDS, XF_WORDS, XF_REGISTER_WORDS, TEXTURE_BYTES = 256, 256, 4096, 88, 1 << 20
 HEADER_BYTES, FRAME_BYTES, UPDATE_BYTES = 128, 64, 24
 UPDATE_VERTICES = 4
@@ -49,7 +50,13 @@ def write_dff(path, state, frames, version=6, first_word=FILE_ID):
         blocks.extend(data)
         return at
 
-    bp_at, cp_at, xf_at, xf_registers_at, texture_at = add(words(bp)), add(words(cp)), add(words(xf)), add(words(xf_registers)), add(texture)
+    bp_at, cp_at, xf_at, xf_registers_at, texture_at = (
+        add(words(bp)),
+        add(words(cp)),
+        add(words(xf)),
+        add(words(xf_registers)),
+        add(texture),
+    )
     frame_list = bytearray()
     for commands, updates in frames:
         fifo_at = add(commands)
@@ -57,10 +64,32 @@ def write_dff(path, state, frames, version=6, first_word=FILE_ID):
         for i, (position, address, data) in enumerate(updates):
             data_at = add(data)
             at = list_at + i * UPDATE_BYTES - start
-            blocks[at:at + UPDATE_BYTES] = struct.pack("<IIQIB3x", position, address, data_at, len(data), UPDATE_VERTICES)
+            blocks[at : at + UPDATE_BYTES] = struct.pack(
+                "<IIQIB3x", position, address, data_at, len(data), UPDATE_VERTICES
+            )
         frame_list += struct.pack("<QIIIQI32x", fifo_at, len(commands), 0x00200000, 0x00300000, list_at, len(updates))
-    header = struct.pack("<III" + "QI" * 4 + "QII" + "QI" + "II8s24x", first_word, version, 1, bp_at, BP_WORDS, cp_at, CP_WORDS, xf_at, XF_WORDS,
-                         xf_registers_at, XF_REGISTER_WORDS, HEADER_BYTES, len(frames), 1, texture_at, TEXTURE_BYTES, 24 << 20, 64 << 20, b"TEST01")
+    header = struct.pack(
+        "<III" + "QI" * 4 + "QII" + "QI" + "II8s24x",
+        first_word,
+        version,
+        1,
+        bp_at,
+        BP_WORDS,
+        cp_at,
+        CP_WORDS,
+        xf_at,
+        XF_WORDS,
+        xf_registers_at,
+        XF_REGISTER_WORDS,
+        HEADER_BYTES,
+        len(frames),
+        1,
+        texture_at,
+        TEXTURE_BYTES,
+        24 << 20,
+        64 << 20,
+        b"TEST01",
+    )
     assert len(header) == HEADER_BYTES
     Path(path).write_bytes(header + frame_list + blocks)
 
@@ -75,24 +104,24 @@ def base_state(clear=BLUE):
     bp[0x59] = (origin // 2) | ((origin // 2) << 10)
     bp[0x41] = 0x18  # Writes color and alpha.
     bp[0x49] = 0
-    bp[0x4a] = (WIDTH - 1) | ((HEIGHT - 1) << 10)
-    bp[0x4f] = (255 << 8) | clear[0]
+    bp[0x4A] = (WIDTH - 1) | ((HEIGHT - 1) << 10)
+    bp[0x4F] = (255 << 8) | clear[0]
     bp[0x50] = (clear[1] << 8) | clear[2]
-    bp[0x51] = 0xffffff
+    bp[0x51] = 0xFFFFFF
     bp[0x53], bp[0x54] = (21 << 12) | (22 << 18), 21  # The vertical copy filter passes each row unchanged.
-    bp[0xc0] = (1 << 19) | (ZERO << 12) | (ZERO << 8) | (ZERO << 4) | RASTER_COLOR
-    bp[0xc1] = (1 << 19) | (7 << 13) | (7 << 10) | (7 << 7) | (5 << 4)
-    bp[0xf3] = (7 << 16) | (7 << 19)  # The alpha test always passes.
-    bp[0xf6], bp[0xf7] = 1 << 2, 2 | (3 << 2)  # Channels in their own order.
+    bp[0xC0] = (1 << 19) | (ZERO << 12) | (ZERO << 8) | (ZERO << 4) | RASTER_COLOR
+    bp[0xC1] = (1 << 19) | (7 << 13) | (7 << 10) | (7 << 7) | (5 << 4)
+    bp[0xF3] = (7 << 16) | (7 << 19)  # The alpha test always passes.
+    bp[0xF6], bp[0xF7] = 1 << 2, 2 | (3 << 2)  # Channels in their own order.
 
     cp[0x50] = (1 << 9) | (1 << 13)  # Position and color in the stream.
     cp[0x70] = 1 | (4 << 1) | (1 << 13) | (5 << 14)  # Three floats, then four bytes of color.
 
     xf[0], xf[5], xf[10] = (float_bits(1.0),) * 3  # The first matrix is the identity.
     xf_registers[0x09] = 1  # One color channel.
-    xf_registers[0x0e] = xf_registers[0x10] = 1  # Color from the vertex, with no lights.
-    for i, value in enumerate([WIDTH / 2, -HEIGHT / 2, 0xffffff, origin + WIDTH / 2, origin + HEIGHT / 2, 0xffffff]):
-        xf_registers[0x1a + i] = float_bits(value)
+    xf_registers[0x0E] = xf_registers[0x10] = 1  # Color from the vertex, with no lights.
+    for i, value in enumerate([WIDTH / 2, -HEIGHT / 2, 0xFFFFFF, origin + WIDTH / 2, origin + HEIGHT / 2, 0xFFFFFF]):
+        xf_registers[0x1A + i] = float_bits(value)
     for i, value in enumerate([2 / WIDTH, -1, -2 / HEIGHT, 1, 0, -0.5]):
         xf_registers[0x20 + i] = float_bits(value)
     xf_registers[0x26] = 1  # Orthographic.
@@ -120,7 +149,9 @@ def draw(kind, vertices):
 
 
 def triangle_frame(color=RED):
-    return draw(TRIANGLES, [vertex(100, 100, color), vertex(500, 100, color), vertex(300, 400, color)]) + show_frame(), []
+    return draw(
+        TRIANGLES, [vertex(100, 100, color), vertex(500, 100, color), vertex(300, 400, color)]
+    ) + show_frame(), []
 
 
 def positions(*points):
@@ -130,14 +161,23 @@ def positions(*points):
 def updates_frame():
     """Two draws of the same indices, with memory changed between them, in MEM1 and MEM2."""
     position_array, color_array = 0x00100000, 0x10001000
-    setup = (cp_command(0x50, (2 << 9) | (2 << 13)) + cp_command(0xa0, position_array) + cp_command(0xa2, color_array)
-             + cp_command(0xb0, 12) + cp_command(0xb2, 4))
+    setup = (
+        cp_command(0x50, (2 << 9) | (2 << 13))
+        + cp_command(0xA0, position_array)
+        + cp_command(0xA2, color_array)
+        + cp_command(0xB0, 12)
+        + cp_command(0xB2, 4)
+    )
     indices = draw(TRIANGLES, [b"\0\0", b"\1\0", b"\2\0"])
     left, right = positions((20, 20), (200, 20), (20, 200)), positions((400, 250), (600, 250), (600, 440))
     commands = setup + indices + indices + show_frame()
     first, second = len(setup), len(setup) + len(indices)
-    updates = [(first, position_array, left), (first, color_array, bytes(GREEN) + b"\xff"),
-               (second, position_array, right), (second, color_array, bytes(YELLOW) + b"\xff")]
+    updates = [
+        (first, position_array, left),
+        (first, color_array, bytes(GREEN) + b"\xff"),
+        (second, position_array, right),
+        (second, color_array, bytes(YELLOW) + b"\xff"),
+    ]
     return commands, updates
 
 
@@ -147,11 +187,11 @@ def palette_recording():
     bp, cp, xf, xf_registers, texture = state
     slot, image_address = 3, 0x00200000
     red, green, blue = 28, 46, 6
-    texture[(slot << 9) + 2:(slot << 9) + 4] = struct.pack(">H", (red << 11) | (green << 5) | blue)
+    texture[(slot << 9) + 2 : (slot << 9) + 4] = struct.pack(">H", (red << 11) | (green << 5) | blue)
     expected = (red * 255 // 31, green * 255 // 63, blue * 255 // 31)
     bp[0x00] = 1 | (1 << 4)  # One texture coordinate.
     bp[0x28] = 1 << 6  # Stage 0 reads map 0.
-    bp[0xc0] = (1 << 19) | (ZERO << 12) | (ZERO << 8) | (ZERO << 4) | TEXTURE_COLOR
+    bp[0xC0] = (1 << 19) | (ZERO << 12) | (ZERO << 8) | (ZERO << 4) | TEXTURE_COLOR
     bp[0x88] = 7 | (7 << 10) | (8 << 20)  # 8x8, four bits a pixel.
     bp[0x94] = image_address >> 5
     bp[0x98] = slot | (1 << 10)  # The palette's slot, holding RGB565 colors.
@@ -159,7 +199,7 @@ def palette_recording():
     cp[0x50] = 1 << 9
     cp[0x60] = 1
     cp[0x70] = 1 | (4 << 1) | (1 << 21) | (4 << 22)  # Three floats, then two floats.
-    xf_registers[0x3f] = 1
+    xf_registers[0x3F] = 1
     xf_registers[0x40] = 5 << 7  # From the vertex's first coordinate.
     corners = [(50, 50, 0, 0), (250, 50, 1, 0), (250, 250, 1, 1), (50, 250, 0, 1)]
     commands = draw(QUADS, [struct.pack(">fffff", x, y, 0, u, v) for x, y, u, v in corners]) + show_frame()
@@ -179,7 +219,9 @@ class BadFiles(unittest.TestCase):
         write_dff(self.good, base_state(), [triangle_frame()])
 
     def stops_with(self, path, words_expected):
-        result = subprocess.run([str(program()), str(path), str(self.folder / "frames")], capture_output=True, text=True, timeout=30)
+        result = subprocess.run(
+            [str(program()), str(path), str(self.folder / "frames")], capture_output=True, text=True, timeout=30
+        )
         self.assertEqual(result.returncode, 10, result.stdout + result.stderr)
         self.assertTrue(result.stderr.startswith("stop: "), result.stderr)
         self.assertIn(words_expected, result.stderr)
@@ -221,13 +263,23 @@ def program():
     """Builds the player once. Make skips what's already done."""
     if not has_vulkan():
         raise unittest.SkipTest("needs the Vulkan and shaderc headers: set VULKAN_SDK")
-    make = ["make", "-C", str(REPLAY), f"VULKAN_SDK={VULKAN_SDK}"] if Path(VULKAN_SDK).exists() else ["make", "-C", str(REPLAY)]
+    make = (
+        ["make", "-C", str(REPLAY), f"VULKAN_SDK={VULKAN_SDK}"]
+        if Path(VULKAN_SDK).exists()
+        else ["make", "-C", str(REPLAY)]
+    )
     subprocess.run(make, check=True, capture_output=True, text=True)
     return REPLAY / "build/replay"
 
 
 def replay(recording, frames, **settings):
-    return subprocess.run([str(program()), str(recording), str(frames)], capture_output=True, text=True, timeout=120, env={**os.environ, **settings})
+    return subprocess.run(
+        [str(program()), str(recording), str(frames)],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        env={**os.environ, **settings},
+    )
 
 
 @unittest.skipUnless(shutil.which("clang") and shutil.which("make"), "needs clang and make")
@@ -295,21 +347,31 @@ class Replay(unittest.TestCase):
         # Asked for, a display list keeps the vertices it decoded between calls, which must not
         # outlive a write to the arrays it reads, nor to the list itself.
         list_address, position_array, color_array = 0x00200000, 0x00100000, 0x10001000
-        setup = (cp_command(0x50, (2 << 9) | (2 << 13)) + cp_command(0xa0, position_array) + cp_command(0xa2, color_array)
-                 + cp_command(0xb0, 12) + cp_command(0xb2, 4))
+        setup = (
+            cp_command(0x50, (2 << 9) | (2 << 13))
+            + cp_command(0xA0, position_array)
+            + cp_command(0xA2, color_array)
+            + cp_command(0xB0, 12)
+            + cp_command(0xB2, 4)
+        )
         listed = draw(TRIANGLES, [b"\0\0", b"\1\0", b"\2\0"])
         listed += bytes(-len(listed) % 32)
         call = bytes([0x40]) + struct.pack(">II", list_address, len(listed))
         left, right = positions((20, 20), (200, 20), (20, 200)), positions((400, 250), (600, 250), (600, 440))
         frames = [
-            (setup + call + show_frame(), [(0, list_address, listed), (0, position_array, left), (0, color_array, bytes(GREEN) + b"\xff")]),
+            (
+                setup + call + show_frame(),
+                [(0, list_address, listed), (0, position_array, left), (0, color_array, bytes(GREEN) + b"\xff")],
+            ),
             (setup + call + show_frame(), []),
             (setup + call + show_frame(), [(0, position_array, right), (0, color_array, bytes(YELLOW) + b"\xff")]),
             (setup + call + show_frame(), [(0, list_address, bytes(len(listed)))]),
         ]
         out, result = self.play(base_state(), frames, WII_RECOMP_LIST_CACHE="1")
         self.assertIn("saved 4 of 4 frames", result.stdout)
-        self.assertIn("frame 2: 0 writes caught watching memory, list draws 1 reused", result.stderr)  # The second call decoded nothing.
+        self.assertIn(
+            "frame 2: 0 writes caught watching memory, list draws 1 reused", result.stderr
+        )  # The second call decoded nothing.
         pictures = [Image.open(out / f"frame-{i:04d}.png") for i in range(4)]
         for picture in pictures[:2]:
             self.assertEqual(self.pixel(picture, 60, 60), GREEN)
@@ -323,15 +385,28 @@ class Replay(unittest.TestCase):
         # memory and stage constants included.
         state = base_state()
         bp = state[0]
-        bp[0xe0], bp[0xe1] = 0x800000 | 0x0ff, 0x800000 | (0x7f << 12)  # A constant, so the bank written last isn't the colors.
+        bp[0xE0], bp[0xE1] = (
+            0x800000 | 0x0FF,
+            0x800000 | (0x7F << 12),
+        )  # A constant, so the bank written last isn't the colors.
         # Memory is taken once a frame, so these change it only before a frame's commands.
         position_array, color_array = 0x00100000, 0x10001000
-        indexed = (cp_command(0x50, (2 << 9) | (2 << 13)) + cp_command(0xa0, position_array) + cp_command(0xa2, color_array)
-                   + cp_command(0xb0, 12) + cp_command(0xb2, 4) + draw(TRIANGLES, [b"\0\0", b"\1\0", b"\2\0"]) + show_frame())
+        indexed = (
+            cp_command(0x50, (2 << 9) | (2 << 13))
+            + cp_command(0xA0, position_array)
+            + cp_command(0xA2, color_array)
+            + cp_command(0xB0, 12)
+            + cp_command(0xB2, 4)
+            + draw(TRIANGLES, [b"\0\0", b"\1\0", b"\2\0"])
+            + show_frame()
+        )
         left, right = positions((20, 20), (200, 20), (20, 200)), positions((400, 250), (600, 250), (600, 440))
-        frames = [triangle_frame(), triangle_frame(GREEN),
-                  (indexed, [(0, position_array, left), (0, color_array, bytes(GREEN) + b"\xff")]),
-                  (indexed, [(0, position_array, right), (0, color_array, bytes(YELLOW) + b"\xff")])]
+        frames = [
+            triangle_frame(),
+            triangle_frame(GREEN),
+            (indexed, [(0, position_array, left), (0, color_array, bytes(GREEN) + b"\xff")]),
+            (indexed, [(0, position_array, right), (0, color_array, bytes(YELLOW) + b"\xff")]),
+        ]
         first, _ = self.play(state, frames)
         recorded = self.folder / "again.dff"
         result = replay(self.folder / "scene.dff", self.folder / "unused", WII_RECOMP_RECORD=f"1:3:{recorded}")
@@ -341,7 +416,11 @@ class Replay(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("saved 3 of 3 frames", result.stdout)
         for i in range(3):
-            self.assertEqual(Image.open(first / f"frame-{i + 1:04d}.png").tobytes(), Image.open(again / f"frame-{i:04d}.png").tobytes(), f"frame {i}")
+            self.assertEqual(
+                Image.open(first / f"frame-{i + 1:04d}.png").tobytes(),
+                Image.open(again / f"frame-{i:04d}.png").tobytes(),
+                f"frame {i}",
+            )
 
     def test_frame_with_no_copy_repeats_the_last_picture(self):
         nothing = (bytes(8), [])
@@ -353,7 +432,9 @@ class Replay(unittest.TestCase):
     def test_frame_limit(self):
         recording, out = self.folder / "scene.dff", self.folder / "frames"
         write_dff(recording, base_state(), [triangle_frame(), triangle_frame(GREEN)])
-        result = subprocess.run([str(program()), str(recording), str(out), "--frames", "1"], capture_output=True, text=True, timeout=120)
+        result = subprocess.run(
+            [str(program()), str(recording), str(out), "--frames", "1"], capture_output=True, text=True, timeout=120
+        )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(sorted(path.name for path in out.iterdir()), ["frame-0000.png"])
 
@@ -366,7 +447,7 @@ class Replay(unittest.TestCase):
 
     def test_full_palettes_in_neighbouring_slots_stay_apart(self):
         state, ((commands, updates),), expected = palette_recording()
-        wrong, palette_source, count = bytes(512 * [0xff]), 0x00300000, 16
+        wrong, palette_source, count = bytes(512 * [0xFF]), 0x00300000, 16
         load_over_slot_2 = bp_command(0x64, palette_source >> 5) + bp_command(0x65, 2 | (count << 10))
         updates = updates + [(0, palette_source, wrong)]
         out, result = self.play(state, [(load_over_slot_2 + commands, sorted(updates, key=lambda update: update[0]))])
@@ -404,7 +485,11 @@ class CompareFrames(unittest.TestCase):
 
     def run_tool(self, *arguments):
         # The Python running these tests, which has the Pillow the tool needs; "python3" may not.
-        return subprocess.run([sys.executable, str(COMPARE), str(self.a), str(self.b), *map(str, arguments)], capture_output=True, text=True)
+        return subprocess.run(
+            [sys.executable, str(COMPARE), str(self.a), str(self.b), *map(str, arguments)],
+            capture_output=True,
+            text=True,
+        )
 
     def test_same_frames_match(self):
         self.save(self.a, "frame-0000.png")

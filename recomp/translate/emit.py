@@ -18,6 +18,7 @@ everything is compiled for speed and nothing counts. --discovered adds each addr
 discovered.txt, where the console's interpreter ran code the translator missed, as a
 function start.
 """
+
 import multiprocessing
 import os
 import re
@@ -48,25 +49,52 @@ IDLE_LOOPS = {}
 # numbers Dolphin's table gives (PPCTables.cpp). A Wii title is written exactly as before.
 CHARGED = False
 CYCLES = {
-    "sc": 2, "ps_rsqrte": 2, "rfi": 2, "dcbtst": 2, "dcbt": 2, "mtspr": 2, "tw": 2,
-    "mulli": 3, "mfsr": 3, "mfsrin": 3, "sync": 3, "mtfsb0": 3, "mtfsb1": 3, "mtfsfi": 3, "mtfsf": 3,
+    "sc": 2,
+    "ps_rsqrte": 2,
+    "rfi": 2,
+    "dcbtst": 2,
+    "dcbt": 2,
+    "mtspr": 2,
+    "tw": 2,
+    "mulli": 3,
+    "mfsr": 3,
+    "mfsrin": 3,
+    "sync": 3,
+    "mtfsb0": 3,
+    "mtfsb1": 3,
+    "mtfsfi": 3,
+    "mtfsf": 3,
     "icbi": 4,
-    "mulhw": 5, "mulhwu": 5, "mullw": 5, "dcbst": 5, "dcbf": 5, "dcbi": 5, "dcba": 5, "dcbz": 5,
-    "lmw": 11, "stmw": 11,
-    "ps_div": 17, "fdivs": 17, "fdiv": 31,
-    "divw": 40, "divwu": 40,
+    "mulhw": 5,
+    "mulhwu": 5,
+    "mullw": 5,
+    "dcbst": 5,
+    "dcbf": 5,
+    "dcbi": 5,
+    "dcba": 5,
+    "dcbz": 5,
+    "lmw": 11,
+    "stmw": 11,
+    "ps_div": 17,
+    "fdivs": 17,
+    "fdiv": 31,
+    "divw": 40,
+    "divwu": 40,
 }
 # In a charged title a check doesn't count itself: the code around it already has.
-CHARGED_POLL = ("#undef POLL\n"
-                "#define POLL() do { if (interrupt_budget < 0) poll_interrupts(); } while (0)\n")
+CHARGED_POLL = "#undef POLL\n#define POLL() do { if (interrupt_budget < 0) poll_interrupts(); } while (0)\n"
 # The library says so with a symbol of its own, so the console can tell a title built
 # before its work was counted (title.c).
-CHARGED_MARK = ("#ifdef _WIN32\n__declspec(dllexport)\n#endif\n"
-                "__attribute__((visibility(\"default\"))) const int wii_recomp_title_charges = 1;\n")
+CHARGED_MARK = (
+    "#ifdef _WIN32\n__declspec(dllexport)\n#endif\n"
+    '__attribute__((visibility("default"))) const int wii_recomp_title_charges = 1;\n'
+)
 
 
 def cycles(name):
     return CYCLES.get(name, 1)
+
+
 # Replacements that skip the game's Wii Remote code, for games not on virtual Bluetooth.
 DIRECT_INPUT = {"input_read();", "input_probe();"}
 DECREMENTER = 22
@@ -83,11 +111,11 @@ OVERFLOW_ENABLE = 0x400
 
 
 def s16(word):
-    return signed(word & 0xffff, 16)
+    return signed(word & 0xFFFF, 16)
 
 
 def s12(word):
-    return signed(word & 0xfff, 12)
+    return signed(word & 0xFFF, 12)
 
 
 def rt(word):
@@ -148,7 +176,20 @@ INDEXED_LOADS = {"lwzx": "lwz", "lbzx": "lbz", "lhzx": "lhz", "lhax": "lha"}
 INDEXED_UPDATE_LOADS = {"lwzux": "lwz", "lbzux": "lbz", "lhzux": "lhz", "lhaux": "lha"}
 INDEXED_STORES = {"stwx": "stw", "stbx": "stb", "sthx": "sth"}
 INDEXED_UPDATE_STORES = {"stwux": "stw", "stbux": "stb", "sthux": "sth"}
-NO_OPERATIONS = {"sync", "isync", "eieio", "dcba", "dcbf", "dcbi", "dcbst", "dcbt", "dcbtst", "icbi", "tlbie", "tlbsync"}
+NO_OPERATIONS = {
+    "sync",
+    "isync",
+    "eieio",
+    "dcba",
+    "dcbf",
+    "dcbi",
+    "dcbst",
+    "dcbt",
+    "dcbtst",
+    "icbi",
+    "tlbie",
+    "tlbsync",
+}
 ROUND_SINGLE = "(double)(float)"
 
 
@@ -178,10 +219,14 @@ def math(word, name):
     kind = name[:-1] if single else name
     wrap = (lambda e: f"{ROUND_SINGLE}({e})") if single else (lambda e: e)
     expressions = {
-        "fadd": f"cpu.f[{a}] + cpu.f[{b}]", "fsub": f"cpu.f[{a}] - cpu.f[{b}]",
-        "fmul": f"cpu.f[{a}] * cpu.f[{c}]", "fdiv": f"cpu.f[{a}] / cpu.f[{b}]",
-        "fmadd": f"cpu.f[{a}] * cpu.f[{c}] + cpu.f[{b}]", "fmsub": f"cpu.f[{a}] * cpu.f[{c}] - cpu.f[{b}]",
-        "fnmadd": f"-(cpu.f[{a}] * cpu.f[{c}] + cpu.f[{b}])", "fnmsub": f"-(cpu.f[{a}] * cpu.f[{c}] - cpu.f[{b}])",
+        "fadd": f"cpu.f[{a}] + cpu.f[{b}]",
+        "fsub": f"cpu.f[{a}] - cpu.f[{b}]",
+        "fmul": f"cpu.f[{a}] * cpu.f[{c}]",
+        "fdiv": f"cpu.f[{a}] / cpu.f[{b}]",
+        "fmadd": f"cpu.f[{a}] * cpu.f[{c}] + cpu.f[{b}]",
+        "fmsub": f"cpu.f[{a}] * cpu.f[{c}] - cpu.f[{b}]",
+        "fnmadd": f"-(cpu.f[{a}] * cpu.f[{c}] + cpu.f[{b}])",
+        "fnmsub": f"-(cpu.f[{a}] * cpu.f[{c}] - cpu.f[{b}])",
     }
     text = f"cpu.f[{d}] = {wrap(expressions[kind])};"
     if single:
@@ -190,10 +235,15 @@ def math(word, name):
 
 
 PAIRED_MATH = {
-    "ps_add": "{x}[{a}] + {x}[{b}]", "ps_sub": "{x}[{a}] - {x}[{b}]", "ps_mul": "{x}[{a}] * {x}[{c}]",
-    "ps_div": "{x}[{a}] / {x}[{b}]", "ps_madd": "{x}[{a}] * {x}[{c}] + {x}[{b}]",
-    "ps_msub": "{x}[{a}] * {x}[{c}] - {x}[{b}]", "ps_nmadd": "-({x}[{a}] * {x}[{c}] + {x}[{b}])",
-    "ps_nmsub": "-({x}[{a}] * {x}[{c}] - {x}[{b}])", "ps_res": "1.0 / {x}[{b}]",
+    "ps_add": "{x}[{a}] + {x}[{b}]",
+    "ps_sub": "{x}[{a}] - {x}[{b}]",
+    "ps_mul": "{x}[{a}] * {x}[{c}]",
+    "ps_div": "{x}[{a}] / {x}[{b}]",
+    "ps_madd": "{x}[{a}] * {x}[{c}] + {x}[{b}]",
+    "ps_msub": "{x}[{a}] * {x}[{c}] - {x}[{b}]",
+    "ps_nmadd": "-({x}[{a}] * {x}[{c}] + {x}[{b}])",
+    "ps_nmsub": "-({x}[{a}] * {x}[{c}] - {x}[{b}])",
+    "ps_res": "1.0 / {x}[{b}]",
     "ps_rsqrte": "1.0 / sqrt({x}[{b}])",
 }
 
@@ -203,8 +253,10 @@ def paired(word, name):
     if name in PAIRED_MATH:
         first = PAIRED_MATH[name].format(x="f0", a=a, b=b, c=c)
         second = PAIRED_MATH[name].format(x="f1", a=a, b=b, c=c)
-        return (f"{{ double *f0 = cpu.f, *f1 = cpu.p; double x = (float)({first}), y = (float)({second});"
-                f" cpu.f[{d}] = x; cpu.p[{d}] = y; }}")
+        return (
+            f"{{ double *f0 = cpu.f, *f1 = cpu.p; double x = (float)({first}), y = (float)({second});"
+            f" cpu.f[{d}] = x; cpu.p[{d}] = y; }}"
+        )
     table = {
         "ps_mr": f"cpu.f[{d}] = cpu.f[{b}]; cpu.p[{d}] = cpu.p[{b}];",
         "ps_neg": f"cpu.f[{d}] = -cpu.f[{b}]; cpu.p[{d}] = -cpu.p[{b}];",
@@ -242,26 +294,37 @@ def quantized(word, name, address):
 
 
 def string_load(first, count, e):
-    return (f"{{ uint32_t e = {e}; for (uint32_t i = 0; i < {count}; i++) {{ uint32_t r = ({first} + (i >> 2)) & 31;"
-            f" if (!(i & 3)) cpu.r[r] = 0; cpu.r[r] |= rd8(e + i) << (24 - (i & 3) * 8); }} }}")
+    return (
+        f"{{ uint32_t e = {e}; for (uint32_t i = 0; i < {count}; i++) {{ uint32_t r = ({first} + (i >> 2)) & 31;"
+        f" if (!(i & 3)) cpu.r[r] = 0; cpu.r[r] |= rd8(e + i) << (24 - (i & 3) * 8); }} }}"
+    )
 
 
 def string_store(first, count, e):
-    return (f"{{ uint32_t e = {e}; for (uint32_t i = 0; i < {count}; i++)"
-            f" wr8(e + i, cpu.r[({first} + (i >> 2)) & 31] >> (24 - (i & 3) * 8)); }}")
+    return (
+        f"{{ uint32_t e = {e}; for (uint32_t i = 0; i < {count}; i++)"
+        f" wr8(e + i, cpu.r[({first} + (i >> 2)) & 31] >> (24 - (i & 3) * 8)); }}"
+    )
 
 
 def overflowing(name, a, b):
     """The arithmetic forms with OE set, which also write OV and SO."""
     x, y = f"cpu.r[{a}]", f"cpu.r[{b}]"
     return {
-        "add": f"add_overflow({x}, {y}, 0)", "subf": f"add_overflow(~{x}, {y}, 1)", "neg": f"add_overflow(~{x}, 0, 1)",
+        "add": f"add_overflow({x}, {y}, 0)",
+        "subf": f"add_overflow(~{x}, {y}, 1)",
+        "neg": f"add_overflow(~{x}, 0, 1)",
         "mullw": f"multiply_overflow({x}, {y})",
-        "divw": f"divide_signed_overflow({x}, {y})", "divwu": f"divide_unsigned_overflow({x}, {y})",
-        "addc": f"add_carry_overflow({x}, {y}, 0)", "adde": f"add_carry_overflow({x}, {y}, cpu.ca)",
-        "subfc": f"add_carry_overflow(~{x}, {y}, 1)", "subfe": f"add_carry_overflow(~{x}, {y}, cpu.ca)",
-        "addze": f"add_carry_overflow({x}, 0, cpu.ca)", "addme": f"add_carry_overflow({x}, 0xffffffffu, cpu.ca)",
-        "subfze": f"add_carry_overflow(~{x}, 0, cpu.ca)", "subfme": f"add_carry_overflow(~{x}, 0xffffffffu, cpu.ca)",
+        "divw": f"divide_signed_overflow({x}, {y})",
+        "divwu": f"divide_unsigned_overflow({x}, {y})",
+        "addc": f"add_carry_overflow({x}, {y}, 0)",
+        "adde": f"add_carry_overflow({x}, {y}, cpu.ca)",
+        "subfc": f"add_carry_overflow(~{x}, {y}, 1)",
+        "subfe": f"add_carry_overflow(~{x}, {y}, cpu.ca)",
+        "addze": f"add_carry_overflow({x}, 0, cpu.ca)",
+        "addme": f"add_carry_overflow({x}, 0xffffffffu, cpu.ca)",
+        "subfze": f"add_carry_overflow(~{x}, 0, cpu.ca)",
+        "subfme": f"add_carry_overflow(~{x}, 0xffffffffu, cpu.ca)",
     }.get(name)
 
 
@@ -270,9 +333,14 @@ def trap(address, word, name):
     which in a retail game only reports an assert and halts. That isn't delivered: the
     runtime reports it and carries on, as before."""
     to, a = rt(word), ra(word)
-    other = f"0x{s16(word) & 0xffffffff:x}u" if name == "twi" else f"cpu.r[{rb(word)}]"
-    tests = {16: f"(int32_t)cpu.r[{a}] < (int32_t){other}", 8: f"(int32_t)cpu.r[{a}] > (int32_t){other}",
-             4: f"cpu.r[{a}] == {other}", 2: f"cpu.r[{a}] < {other}", 1: f"cpu.r[{a}] > {other}"}
+    other = f"0x{s16(word) & 0xFFFFFFFF:x}u" if name == "twi" else f"cpu.r[{rb(word)}]"
+    tests = {
+        16: f"(int32_t)cpu.r[{a}] < (int32_t){other}",
+        8: f"(int32_t)cpu.r[{a}] > (int32_t){other}",
+        4: f"cpu.r[{a}] == {other}",
+        2: f"cpu.r[{a}] < {other}",
+        1: f"cpu.r[{a}] > {other}",
+    }
     parts = [test for bit, test in tests.items() if to & bit]
     if not parts:
         return ";"
@@ -283,8 +351,32 @@ def trap(address, word, name):
 # Displacement forms through r1, the stack pointer. The stack is always memory, so these
 # use the accessors that skip the hardware check (cpu.h). That's about half of all
 # stores: every prologue, epilogue and spill.
-STACK_FORMS = {"lwz", "lbz", "lhz", "lha", "lwzu", "lbzu", "lhzu", "lhau", "stw", "stb", "sth", "stwu", "stbu", "sthu",
-               "lmw", "stmw", "lfs", "lfd", "lfsu", "lfdu", "stfs", "stfd", "stfsu", "stfdu"}
+STACK_FORMS = {
+    "lwz",
+    "lbz",
+    "lhz",
+    "lha",
+    "lwzu",
+    "lbzu",
+    "lhzu",
+    "lhau",
+    "stw",
+    "stb",
+    "sth",
+    "stwu",
+    "stbu",
+    "sthu",
+    "lmw",
+    "stmw",
+    "lfs",
+    "lfd",
+    "lfsu",
+    "lfdu",
+    "stfs",
+    "stfd",
+    "stfsu",
+    "stfdu",
+}
 ACCESS = re.compile(r"\b((?:rd|wr)(?:8|16|32|64))\(")
 
 
@@ -298,7 +390,7 @@ def emit(address, word, name):
 def emit_any(address, word, name):
     """Returns C for one instruction that isn't a branch, or None if not handled."""
     d, a, b = rt(word), ra(word), rb(word)
-    imm, uimm = s16(word), word & 0xffff
+    imm, uimm = s16(word), word & 0xFFFF
     if name == "addi":
         return f"cpu.r[{d}] = {f'cpu.r[{a}] + ' if a else ''}(uint32_t)({imm});"
     if name == "addis":
@@ -306,7 +398,9 @@ def emit_any(address, word, name):
     if name == "addic":
         return f"cpu.r[{d}] = add_carry(cpu.r[{a}], (uint32_t)({imm}), 0);"
     if name == "addic.":
-        return f"cpu.r[{d}] = add_carry(cpu.r[{a}], (uint32_t)({imm}), 0); cpu.cr[0] = cr_compare((int32_t)cpu.r[{d}], 0);"
+        return (
+            f"cpu.r[{d}] = add_carry(cpu.r[{a}], (uint32_t)({imm}), 0); cpu.cr[0] = cr_compare((int32_t)cpu.r[{d}], 0);"
+        )
     if name == "subfic":
         return f"cpu.r[{d}] = add_carry(~cpu.r[{a}], (uint32_t)({imm}), 1);"
     if name == "mulli":
@@ -332,7 +426,7 @@ def emit_any(address, word, name):
         return text + record(word, f"cpu.r[{a}]")
     if name == "rlwimi":
         m = mask_value(rc(word), (word >> 1) & 31)
-        text = f"cpu.r[{a}] = (rotl(cpu.r[{d}], {b}) & 0x{m:x}u) | (cpu.r[{a}] & 0x{~m & 0xffffffff:x}u);"
+        text = f"cpu.r[{a}] = (rotl(cpu.r[{d}], {b}) & 0x{m:x}u) | (cpu.r[{a}] & 0x{~m & 0xFFFFFFFF:x}u);"
         return text + record(word, f"cpu.r[{a}]")
     if name in LOADS:
         return f"cpu.r[{d}] = {LOADS[name].format(a=base(word))};"
@@ -383,44 +477,66 @@ def emit_any(address, word, name):
     if name in ("tw", "twi"):
         return trap(address, word, name)
     arithmetic = {
-        "add": f"cpu.r[{a}] + cpu.r[{b}]", "subf": f"cpu.r[{b}] - cpu.r[{a}]",
-        "mullw": f"cpu.r[{a}] * cpu.r[{b}]", "neg": f"0u - cpu.r[{a}]",
+        "add": f"cpu.r[{a}] + cpu.r[{b}]",
+        "subf": f"cpu.r[{b}] - cpu.r[{a}]",
+        "mullw": f"cpu.r[{a}] * cpu.r[{b}]",
+        "neg": f"0u - cpu.r[{a}]",
         "mulhw": f"(uint32_t)(((int64_t)(int32_t)cpu.r[{a}] * (int32_t)cpu.r[{b}]) >> 32)",
         "mulhwu": f"(uint32_t)(((uint64_t)cpu.r[{a}] * cpu.r[{b}]) >> 32)",
         "divw": f"divide_signed(cpu.r[{a}], cpu.r[{b}])",
         "divwu": f"cpu.r[{b}] ? cpu.r[{a}] / cpu.r[{b}] : 0u",
-        "addc": f"add_carry(cpu.r[{a}], cpu.r[{b}], 0)", "adde": f"add_carry(cpu.r[{a}], cpu.r[{b}], cpu.ca)",
-        "subfc": f"add_carry(~cpu.r[{a}], cpu.r[{b}], 1)", "subfe": f"add_carry(~cpu.r[{a}], cpu.r[{b}], cpu.ca)",
-        "addze": f"add_carry(cpu.r[{a}], 0, cpu.ca)", "addme": f"add_carry(cpu.r[{a}], 0xffffffffu, cpu.ca)",
-        "subfze": f"add_carry(~cpu.r[{a}], 0, cpu.ca)", "subfme": f"add_carry(~cpu.r[{a}], 0xffffffffu, cpu.ca)",
+        "addc": f"add_carry(cpu.r[{a}], cpu.r[{b}], 0)",
+        "adde": f"add_carry(cpu.r[{a}], cpu.r[{b}], cpu.ca)",
+        "subfc": f"add_carry(~cpu.r[{a}], cpu.r[{b}], 1)",
+        "subfe": f"add_carry(~cpu.r[{a}], cpu.r[{b}], cpu.ca)",
+        "addze": f"add_carry(cpu.r[{a}], 0, cpu.ca)",
+        "addme": f"add_carry(cpu.r[{a}], 0xffffffffu, cpu.ca)",
+        "subfze": f"add_carry(~cpu.r[{a}], 0, cpu.ca)",
+        "subfme": f"add_carry(~cpu.r[{a}], 0xffffffffu, cpu.ca)",
     }
     if name in arithmetic:
         value = overflowing(name, a, b) if word & OVERFLOW_ENABLE else None
         return f"cpu.r[{d}] = {value or arithmetic[name]};" + record(word, f"cpu.r[{d}]")
     bitwise = {
-        "and": f"cpu.r[{d}] & cpu.r[{b}]", "or": f"cpu.r[{d}] | cpu.r[{b}]", "xor": f"cpu.r[{d}] ^ cpu.r[{b}]",
-        "andc": f"cpu.r[{d}] & ~cpu.r[{b}]", "orc": f"cpu.r[{d}] | ~cpu.r[{b}]",
-        "nor": f"~(cpu.r[{d}] | cpu.r[{b}])", "nand": f"~(cpu.r[{d}] & cpu.r[{b}])", "eqv": f"~(cpu.r[{d}] ^ cpu.r[{b}])",
+        "and": f"cpu.r[{d}] & cpu.r[{b}]",
+        "or": f"cpu.r[{d}] | cpu.r[{b}]",
+        "xor": f"cpu.r[{d}] ^ cpu.r[{b}]",
+        "andc": f"cpu.r[{d}] & ~cpu.r[{b}]",
+        "orc": f"cpu.r[{d}] | ~cpu.r[{b}]",
+        "nor": f"~(cpu.r[{d}] | cpu.r[{b}])",
+        "nand": f"~(cpu.r[{d}] & cpu.r[{b}])",
+        "eqv": f"~(cpu.r[{d}] ^ cpu.r[{b}])",
         "slw": f"(cpu.r[{b}] & 32) ? 0u : cpu.r[{d}] << (cpu.r[{b}] & 31)",
         "srw": f"(cpu.r[{b}] & 32) ? 0u : cpu.r[{d}] >> (cpu.r[{b}] & 31)",
-        "extsb": f"(uint32_t)(int8_t)cpu.r[{d}]", "extsh": f"(uint32_t)(int16_t)cpu.r[{d}]",
+        "extsb": f"(uint32_t)(int8_t)cpu.r[{d}]",
+        "extsh": f"(uint32_t)(int16_t)cpu.r[{d}]",
         "cntlzw": f"cpu.r[{d}] ? (uint32_t)__builtin_clz(cpu.r[{d}]) : 32u",
     }
     if name in bitwise:
         return f"cpu.r[{a}] = {bitwise[name]};" + record(word, f"cpu.r[{a}]")
     if name == "srawi":
-        text = (f"{{ uint32_t v = cpu.r[{d}]; cpu.ca = (v >> 31) && (v & ((1u << {b}) - 1u)) ? 1 : 0;"
-                f" cpu.r[{a}] = (uint32_t)((int32_t)v >> {b}); }}")
+        text = (
+            f"{{ uint32_t v = cpu.r[{d}]; cpu.ca = (v >> 31) && (v & ((1u << {b}) - 1u)) ? 1 : 0;"
+            f" cpu.r[{a}] = (uint32_t)((int32_t)v >> {b}); }}"
+        )
         return text + record(word, f"cpu.r[{a}]")
     if name == "sraw":
-        text = (f"{{ uint32_t v = cpu.r[{d}], n = cpu.r[{b}] & 63; uint32_t s = n > 31 ? 31 : n;"
-                f" cpu.ca = (v >> 31) && (n > 31 || (v & ((1u << s) - 1u))) ? 1 : 0;"
-                f" cpu.r[{a}] = (uint32_t)((int32_t)v >> s); }}")
+        text = (
+            f"{{ uint32_t v = cpu.r[{d}], n = cpu.r[{b}] & 63; uint32_t s = n > 31 ? 31 : n;"
+            f" cpu.ca = (v >> 31) && (n > 31 || (v & ((1u << s) - 1u))) ? 1 : 0;"
+            f" cpu.r[{a}] = (uint32_t)((int32_t)v >> s); }}"
+        )
         return text + record(word, f"cpu.r[{a}]")
     if name == "mfspr":
         n = spr_number(word)
-        special = {DECREMENTER: "decrementer_get()", LINK: "cpu.lr", COUNT: "cpu.ctr", XER: "xer_get()",
-                   TIME_LOW: "(uint32_t)guest_time_base()", TIME_HIGH: "(uint32_t)(guest_time_base() >> 32)"}
+        special = {
+            DECREMENTER: "decrementer_get()",
+            LINK: "cpu.lr",
+            COUNT: "cpu.ctr",
+            XER: "xer_get()",
+            TIME_LOW: "(uint32_t)guest_time_base()",
+            TIME_HIGH: "(uint32_t)(guest_time_base() >> 32)",
+        }
         if n == WRITE_PIPE_ADDRESS:  # Its low bit says the pipe holds bytes; read as empty, as Dolphin does.
             return f"cpu.r[{d}] = cpu.spr[{n}] & ~1u;"
         return f"cpu.r[{d}] = {special.get(n, f'cpu.spr[{n}]')};"
@@ -450,14 +566,22 @@ def emit_any(address, word, name):
     if name == "mfcr":
         return f"{{ uint32_t v = 0; for (int i = 0; i < 8; i++) v = (v << 4) | cpu.cr[i]; cpu.r[{d}] = v; }}"
     if name == "mtcrf":
-        fields = (word >> 12) & 0xff
+        fields = (word >> 12) & 0xFF
         return f"for (int i = 0; i < 8; i++) if ({fields} & (0x80 >> i)) cpu.cr[i] = (cpu.r[{d}] >> (28 - i * 4)) & 15;"
     if name == "mcrf":
         return f"cpu.cr[{d >> 2}] = cpu.cr[{a >> 2}];"
     if name == "mcrxr":
         return f"cpu.cr[{d >> 2}] = (uint8_t)(xer_get() >> 28); cpu.so = cpu.ov = cpu.ca = 0;"
-    condition_logic = {"crxor": "x ^ y", "cror": "x | y", "crand": "x & y", "crnor": "!(x | y)", "crnand": "!(x & y)",
-                       "creqv": "!(x ^ y)", "crandc": "x & !y", "crorc": "x | !y"}
+    condition_logic = {
+        "crxor": "x ^ y",
+        "cror": "x | y",
+        "crand": "x & y",
+        "crnor": "!(x | y)",
+        "crnand": "!(x & y)",
+        "creqv": "!(x ^ y)",
+        "crandc": "x & !y",
+        "crorc": "x | !y",
+    }
     if name in condition_logic:
         return f"{{ int x = cr_bit({a}), y = cr_bit({b}); cr_set({d}, {condition_logic[name]}); }}"
     if name == "dcbz" or name == "dcbz_l":
@@ -480,11 +604,30 @@ def emit_any(address, word, name):
         return f"{{ uint32_t e = cpu.r[{a}] + cpu.r[{b}]; {store_float(word, 'e', name == 'stfdux')} cpu.r[{a}] = e; }}"
     if name == "stfiwx":
         return f"wr32({indexed(word)}, (uint32_t)double_bits(cpu.f[{d}]));"
-    if name in ("fadd", "fadds", "fsub", "fsubs", "fmul", "fmuls", "fdiv", "fdivs", "fmadd", "fmadds", "fmsub",
-                "fmsubs", "fnmadd", "fnmadds", "fnmsub", "fnmsubs"):
+    if name in (
+        "fadd",
+        "fadds",
+        "fsub",
+        "fsubs",
+        "fmul",
+        "fmuls",
+        "fdiv",
+        "fdivs",
+        "fmadd",
+        "fmadds",
+        "fmsub",
+        "fmsubs",
+        "fnmadd",
+        "fnmadds",
+        "fnmsub",
+        "fnmsubs",
+    ):
         return math(word, name)
     simple = {
-        "fmr": f"cpu.f[{b}]", "fneg": f"-cpu.f[{b}]", "fabs": f"fabs(cpu.f[{b}])", "fnabs": f"-fabs(cpu.f[{b}])",
+        "fmr": f"cpu.f[{b}]",
+        "fneg": f"-cpu.f[{b}]",
+        "fabs": f"fabs(cpu.f[{b}])",
+        "fnabs": f"-fabs(cpu.f[{b}])",
         "frsqrte": f"1.0 / sqrt(cpu.f[{b}])",
         "fsel": f"cpu.f[{a}] >= 0 ? cpu.f[{rc(word)}] : cpu.f[{b}]",
     }
@@ -502,7 +645,7 @@ def emit_any(address, word, name):
     if name == "mffs":
         return f"cpu.f[{d}] = fpscr_as_double();" + record_float(word)
     if name == "mtfsf":
-        return f"fpscr_write_fields({(word >> 17) & 0xff}, (uint32_t)double_bits(cpu.f[{b}]));" + record_float(word)
+        return f"fpscr_write_fields({(word >> 17) & 0xFF}, (uint32_t)double_bits(cpu.f[{b}]));" + record_float(word)
     if name == "mtfsfi":
         return f"fpscr_write_field({d >> 2}, {(word >> 12) & 15});" + record_float(word)
     if name == "mtfsb0":
@@ -535,8 +678,8 @@ def emit_any(address, word, name):
 
 
 def mask_value(mb, me):
-    first = 0xffffffff >> mb
-    second = 0xffffffff if me == 31 else ~(0xffffffff >> (me + 1)) & 0xffffffff
+    first = 0xFFFFFFFF >> mb
+    second = 0xFFFFFFFF if me == 31 else ~(0xFFFFFFFF >> (me + 1)) & 0xFFFFFFFF
     return first & second if mb <= me else first | second
 
 
@@ -550,7 +693,7 @@ MODULE = None
 # Program addresses of functions whose calls are to be logged, for finding who calls what
 # when: WII_RECOMP_EMIT_TRACE=80573fd0,80574268 while building.
 TRACED = {int(text, 16) for text in os.environ.get("WII_RECOMP_EMIT_TRACE", "").split(",") if text}
-FIELD_STAND_IN = 0x7b5d  # Put in place of a linker-filled immediate, then replaced by C.
+FIELD_STAND_IN = 0x7B5D  # Put in place of a linker-filled immediate, then replaced by C.
 
 
 def address_text(address):
@@ -582,10 +725,15 @@ def emit_field(address, word, name):
     else:
         target = f"{prefix}_section[{section}]" if symbol is None else f"{prefix}_import[{symbol}]"
         target = f"({target} + 0x{addend:x}u)"
-        value = {"lo": f"({target} & 0xffffu)", "hi": f"(({target}) >> 16)", "ha": f"((({target}) + 0x8000u) >> 16)"}[kind]
-    text = emit(address, (word & 0xffff0000) | FIELD_STAND_IN, name)
-    forms = [(f"0x{FIELD_STAND_IN << 16:x}u", f"({value} << 16)"), (f"0x{FIELD_STAND_IN:x}u", value),
-             (str(FIELD_STAND_IN), f"(int32_t)(int16_t){value}")]
+        value = {"lo": f"({target} & 0xffffu)", "hi": f"(({target}) >> 16)", "ha": f"((({target}) + 0x8000u) >> 16)"}[
+            kind
+        ]
+    text = emit(address, (word & 0xFFFF0000) | FIELD_STAND_IN, name)
+    forms = [
+        (f"0x{FIELD_STAND_IN << 16:x}u", f"({value} << 16)"),
+        (f"0x{FIELD_STAND_IN:x}u", value),
+        (str(FIELD_STAND_IN), f"(int32_t)(int16_t){value}"),
+    ]
     found = [(literal, c) for literal, c in forms if text and literal in text]
     if len(found) != 1 or text.count(found[0][0]) != 1:
         raise SystemExit(f"{prefix}: can't place the linker's {kind} field in {name} at 0x{address:x}: {text}")
@@ -613,6 +761,7 @@ def emit_function(program, start, body, starts):
         if CHARGED and pending:
             lines.append(f"interrupt_budget -= {pending};")
         pending = 0
+
     if start in TRACED:  # WII_RECOMP_EMIT_TRACE: each call of these is logged as the game runs (debug.c).
         lines.append(f"{{ extern void debug_trace_call(unsigned); debug_trace_call(0x{start:x}u); }}")
     ordered = sorted(body)
@@ -654,7 +803,9 @@ def emit_function(program, start, body, starts):
             if is_call and destination == following:  # Only reads its own address, and isn't a call.
                 lines.append(f"{before} if ({test}) {{ cpu.lr = {address_text(following)}; }}")
             elif is_call:
-                lines.append(f"{before} if ({test}) {{ cpu.lr = {address_text(following)}; {call_text(destination, starts)} }}")
+                lines.append(
+                    f"{before} if ({test}) {{ cpu.lr = {address_text(following)}; {call_text(destination, starts)} }}"
+                )
             elif destination in body:
                 check = "POLL(); " if destination <= address else ""
                 if destination in IDLE_LOOPS and destination <= address:
@@ -665,7 +816,9 @@ def emit_function(program, start, body, starts):
         elif name == "bclr":
             before, test = condition(word)
             if word & 1:  # blrl calls the address in the link register, then carries on here.
-                lines.append(f"{before} if ({test}) {{ uint32_t target = cpu.lr; cpu.lr = {address_text(following)}; dispatch(target); }}")
+                lines.append(
+                    f"{before} if ({test}) {{ uint32_t target = cpu.lr; cpu.lr = {address_text(following)}; dispatch(target); }}"
+                )
             elif (target := constant_link(program, address, body)) is not None and test == "1":
                 # The link register was just set to a fixed address: a jump there, not a return.
                 lines.append(f"{before} {tail_text(target, starts)}")
@@ -692,7 +845,7 @@ def emit_function(program, start, body, starts):
             else:
                 lines.append(text)
 
-        ended = word in (0x4e800020, 0x4e800420, 0x4c000064) or (name == "b" and not word & 1)
+        ended = word in (0x4E800020, 0x4E800420, 0x4C000064) or (name == "b" and not word & 1)
         if not ended and next_listed != following and following not in body:
             charge()
             lines.append(tail_text(following, starts))
@@ -719,12 +872,12 @@ def constant_link(program, address, body):
         return None
     high, low, move = (program.word(a) for a in (address - 12, address - 8, address - 4))
     source = move >> 21 & 31
-    if move & 0xfc1fffff != 0x7c0803a6 or high >> 26 != 15 or high >> 16 & 31 or high >> 21 & 31 != source:
+    if move & 0xFC1FFFFF != 0x7C0803A6 or high >> 26 != 15 or high >> 16 & 31 or high >> 21 & 31 != source:
         return None
     if low >> 26 == 14 and low >> 21 & 31 == source and low >> 16 & 31 == source:
-        return ((high & 0xffff) << 16) + (low & 0xffff) - (0x10000 if low & 0x8000 else 0) & 0xffffffff
+        return ((high & 0xFFFF) << 16) + (low & 0xFFFF) - (0x10000 if low & 0x8000 else 0) & 0xFFFFFFFF
     if low >> 26 == 24 and low >> 21 & 31 == source and low >> 16 & 31 == source:
-        return (high & 0xffff) << 16 | low & 0xffff
+        return (high & 0xFFFF) << 16 | low & 0xFFFF
     return None
 
 
@@ -733,7 +886,9 @@ def call_text(destination, starts):
     if program_target is not None:
         text = f"{function_name(program_target)}();"
     else:
-        text = f"{function_name(destination)}();" if destination in starts else f"dispatch({address_text(destination)});"
+        text = (
+            f"{function_name(destination)}();" if destination in starts else f"dispatch({address_text(destination)});"
+        )
     target = destination if program_target is None else program_target
     if REPLACED.get(target, ("", ""))[1] == "save_context();":
         # OSSaveContext returns twice, so on the web its caller holds the setjmp (cpu.h).
@@ -753,16 +908,19 @@ def check_replaced(starts):
 
 def fnv1a64(data):
     """The check the console makes on the program before running this title's code."""
-    value = 0xcbf29ce484222325
+    value = 0xCBF29CE484222325
     for byte in data:
-        value = ((value ^ byte) * 0x100000001b3) & 0xffffffffffffffff
+        value = ((value ^ byte) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
     return value
 
 
 def program_length(data):
     """A program file's size from its section table, without padding: the console checks this much."""
-    reach = [struct.unpack_from(">I", data, i * 4)[0] + struct.unpack_from(">I", data, 0x90 + i * 4)[0]
-             for i in range(18) if struct.unpack_from(">I", data, 0x90 + i * 4)[0]]
+    reach = [
+        struct.unpack_from(">I", data, i * 4)[0] + struct.unpack_from(">I", data, 0x90 + i * 4)[0]
+        for i in range(18)
+        if struct.unpack_from(">I", data, 0x90 + i * 4)[0]
+    ]
     return max([0x100] + reach)
 
 
@@ -777,18 +935,20 @@ def emit_apploader(system, out, program):
     """
     path = system / "apploader.img"
     if not path.is_file():
-        write_if_changed(out / "apploader.c", '#include "../../runtime/title.h"\nconst TitleFunction title_apploader[] = {{0, 0}};\n')
+        write_if_changed(
+            out / "apploader.c", '#include "../../runtime/title.h"\nconst TitleFunction title_apploader[] = {{0, 0}};\n'
+        )
         return 0, 0, 0
     data = path.read_bytes()
     entry, size = struct.unpack_from(">II", data, 0x10)
-    code = data[0x20:0x20 + size]
+    code = data[0x20 : 0x20 + size]
     if any(program.is_code(a) for a in (APPLOADER_AT, APPLOADER_AT + size - 4)):
         raise SystemExit("the apploader overlaps the program's code")
     header = bytearray(0x100)
     struct.pack_into(">I", header, 0, 0x100)
     struct.pack_into(">I", header, 0x48, APPLOADER_AT)
     struct.pack_into(">I", header, 0x90, len(code))
-    struct.pack_into(">I", header, 0xe0, entry)
+    struct.pack_into(">I", header, 0xE0, entry)
     apploader = Program(bytes(header) + code)
     functions, _ = find_functions(apploader)
     add_unreached_code(apploader, functions)  # Its init, main and close are only ever stored.
@@ -798,15 +958,22 @@ def emit_apploader(system, out, program):
     try:
         addresses = sorted(functions)
         starts = set(addresses)
-        parts = (['#include "../../runtime/title.h"'] + ([CHARGED_POLL.rstrip()] if CHARGED else [])
-                 + [f"void {function_name(a)}(void);" for a in addresses])
+        parts = (
+            ['#include "../../runtime/title.h"']
+            + ([CHARGED_POLL.rstrip()] if CHARGED else [])
+            + [f"void {function_name(a)}(void);" for a in addresses]
+        )
         for start in addresses:
             text, _, _ = emit_function(apploader, start, functions[start], starts)
             parts.append(text)
     finally:
         REPLACED.update(saved[0])
         IDLE_LOOPS.update(saved[1])
-    parts.append("const TitleFunction title_apploader[] = {" + ",".join(f"{{0x{a:x}u,{function_name(a)}}}" for a in addresses) + "};")
+    parts.append(
+        "const TitleFunction title_apploader[] = {"
+        + ",".join(f"{{0x{a:x}u,{function_name(a)}}}" for a in addresses)
+        + "};"
+    )
     write_if_changed(out / "apploader.c", "\n".join(parts) + "\n")
     print(f"apploader: {len(addresses)} functions")
     return len(code), fnv1a64(code), len(addresses)
@@ -828,26 +995,28 @@ def title_description(program_bytes, title, values, function_count, module_count
     """What the console needs to know about this title, as the one symbol its library
     exports. `title` is (title ID high word, low word, IOS), from discs.title."""
     high, low, ios = title
-    return ('#include "../../runtime/title.h"\n'
-            "extern const TitleFunction title_functions[];\n"
-            "extern uint32_t title_counts[];\n"
-            "extern const Module *const title_modules[];\n"
-            "extern const TitleFunction title_apploader[];\n"
-            + (CHARGED_MARK if CHARGED else "") +
-            "__attribute__((visibility(\"default\"))) const Title wii_recomp_title = {\n"
-            f"  TITLE_INTERFACE, 0x{fnv1a64(program_bytes[:program_length(program_bytes)]):016x}ull, 0x{high:08x}u, 0x{low:08x}u, {ios},\n"
-            f"  0x{values.get('calibration_flag', 0):x}u,\n"
-            f"  {int('--virtual-bluetooth' in sys.argv)}, {int('--fifo-breakpoints' in sys.argv)}, {picture_scale()[0]}, {picture_scale()[1]},\n"
-            f"  title_functions, {function_count}, title_modules, {module_count},\n"
-            f"  0x{APPLOADER_AT if apploader[0] else 0:x}u, 0x{apploader[0]:x}u, 0x{apploader[1]:016x}ull, title_apploader, {apploader[2]},\n"
-            f"  {'title_counts' if counting else '0'},\n"
-            "};\n")
+    return (
+        '#include "../../runtime/title.h"\n'
+        "extern const TitleFunction title_functions[];\n"
+        "extern uint32_t title_counts[];\n"
+        "extern const Module *const title_modules[];\n"
+        "extern const TitleFunction title_apploader[];\n"
+        + (CHARGED_MARK if CHARGED else "")
+        + '__attribute__((visibility("default"))) const Title wii_recomp_title = {\n'
+        f"  TITLE_INTERFACE, 0x{fnv1a64(program_bytes[: program_length(program_bytes)]):016x}ull, 0x{high:08x}u, 0x{low:08x}u, {ios},\n"
+        f"  0x{values.get('calibration_flag', 0):x}u,\n"
+        f"  {int('--virtual-bluetooth' in sys.argv)}, {int('--fifo-breakpoints' in sys.argv)}, {picture_scale()[0]}, {picture_scale()[1]},\n"
+        f"  title_functions, {function_count}, title_modules, {module_count},\n"
+        f"  0x{APPLOADER_AT if apploader[0] else 0:x}u, 0x{apploader[0]:x}u, 0x{apploader[1]:016x}ull, title_apploader, {apploader[2]},\n"
+        f"  {'title_counts' if counting else '0'},\n"
+        "};\n"
+    )
 
 
 # Each module's code stands in from MODULE_BASE on, one after another, with its imports
 # just after its code, within a branch's reach of all of it. Mario Party 9 has 115 modules,
 # 47 MiB of code, which a fixed 32 MiB each would take far past 32 bits.
-MODULE_BASE, MODULE_ALIGN = 0xc0000000, 0x10000
+MODULE_BASE, MODULE_ALIGN = 0xC0000000, 0x10000
 
 
 def align_up(value, step):
@@ -879,14 +1048,20 @@ def export_addresses(system, functions):
             by_section.setdefault(section, []).append((name, value))
         for section, entries in sorted(by_section.items()):
             votes = Counter(start - value for _, value in entries[:40] for start in starts)
-            scored = sorted(((sum(base + value in functions for _, value in entries), base)
-                             for base, _ in votes.most_common(20)), reverse=True)
+            scored = sorted(
+                ((sum(base + value in functions for _, value in entries), base) for base, _ in votes.most_common(20)),
+                reverse=True,
+            )
             best, base = scored[0]
             runner_up = scored[1][0] if len(scored) > 1 else 0
             if best < max(3, len(entries) * 0.7) or runner_up * 2 > best:
-                print(f"{path.name}: section {section} isn't code the translator found ({best} of {len(entries)} exports)")
+                print(
+                    f"{path.name}: section {section} isn't code the translator found ({best} of {len(entries)} exports)"
+                )
                 continue
-            print(f"{path.name}: section {section} starts at {base:08x}, {best} of {len(entries)} exports on known functions")
+            print(
+                f"{path.name}: section {section} starts at {base:08x}, {best} of {len(entries)} exports on known functions"
+            )
             found.update({name: base + value for name, value in entries})
     return found
 
@@ -895,15 +1070,20 @@ def title_modules(system):
     """Every module the title loads at run time, as (source name, parsed module): the Wii
     Menu's RSOs in sys/modules, then any REL in the disc's files. A disc keeps hundreds of
     compressed archives, so only files named as modules are opened."""
-    found = [(path.name, modules.parse_rso(path.stem, path.read_bytes()))
-             for path in sorted((system / "modules").glob("*.rso"))]
+    found = [
+        (path.name, modules.parse_rso(path.stem, path.read_bytes()))
+        for path in sorted((system / "modules").glob("*.rso"))
+    ]
     files = system.parent / "files"
     if files.is_dir():
         for path in sorted(files.rglob("*")):
             folders = {part.lower() for part in path.relative_to(files).parts[:-1]}
             if path.is_file() and (MODULE_FILE.search(path.name) or folders & MODULE_FOLDERS):
-                found += [(str(path.relative_to(files)), module) for module in modules.find_modules([(path.name, path.read_bytes())])
-                          if not modules.is_export_list(module)]
+                found += [
+                    (str(path.relative_to(files)), module)
+                    for module in modules.find_modules([(path.name, path.read_bytes())])
+                    if not modules.is_export_list(module)
+                ]
     return [(name, module) for name, module in found if module]
 
 
@@ -917,8 +1097,13 @@ MODULE_FILE = re.compile(r"\.(rel|rso)(\.[a-z0-9]+)?$|^rels?\b.*\.(arc|szs)$", r
 
 def module_imports(found):
     """Names each RSO module calls in the program, which must be native functions."""
-    return {module.imports[r.symbol] for _, module in found if module.kind == "rso"
-            for r in module.external if r.kind == modules.REL24}
+    return {
+        module.imports[r.symbol]
+        for _, module in found
+        if module.kind == "rso"
+        for r in module.external
+        if r.kind == modules.REL24
+    }
 
 
 def module_program_calls(found):
@@ -960,7 +1145,7 @@ def emit_module(module, number, base, imports, out, exports, program_starts, cou
     struct.pack_into(">I", header, 0, 0x100)
     struct.pack_into(">I", header, 0x48, base)
     struct.pack_into(">I", header, 0x90, len(prepared.code))
-    struct.pack_into(">I", header, 0xe0, base)
+    struct.pack_into(">I", header, 0xE0, base)
     program = Program(bytes(header) + prepared.code)
     functions = {}
     add_starts(program, functions, prepared.starts)
@@ -971,23 +1156,39 @@ def emit_module(module, number, base, imports, out, exports, program_starts, cou
     # An RSO's call to something the program doesn't export goes to another module, or to
     # itself. The game links those again whenever a module comes or goes (Mario Sports Mix's
     # system module calls into whichever sport is loaded), so the branch is read each time.
-    late = {index for index, site in prepared.import_sites.items()
-            if module.kind != "rel" and site[0] == "branch" and module.imports[index] not in exports}
+    late = {
+        index
+        for index, site in prepared.import_sites.items()
+        if module.kind != "rel" and site[0] == "branch" and module.imports[index] not in exports
+    }
     linked.update({imports + 4 * index: prepared.import_sites[index][1] for index in late})
-    MODULE = {"prefix": prefix, "base": base, "size": len(prepared.code), "imports": imports, "linked": linked,
-              "import_count": import_count, "fields": prepared.fields, "fixed": fixed, "program": program_starts}
+    MODULE = {
+        "prefix": prefix,
+        "base": base,
+        "size": len(prepared.code),
+        "imports": imports,
+        "linked": linked,
+        "import_count": import_count,
+        "fields": prepared.fields,
+        "fixed": fixed,
+        "program": program_starts,
+    }
     counting = counts is not None
     try:
         addresses = sorted(functions)
         fast = choose_fast({base + offset: runs for offset, runs in counts.items()}) if counting else set(addresses)
         called = sorted({address for address in fixed.values() if address in program_starts})
         declarations = "\n".join(f"void {function_name(a)}(void);" for a in addresses + called)
-        counter = (f"extern uint32_t {prefix}_counts[];\n"
-                   f"#define POLL_COUNTED(i) do {{ {prefix}_counts[i]++; POLL(); }} while (0)\n"
-                   + (CHARGED_POLL if CHARGED else ""))
-        write_if_changed(out / f"{prefix}_functions.h",
-                         f'#include "../../runtime/modules.h"\nextern uint32_t {prefix}_code, {prefix}_section[], {prefix}_import[];\n'
-                         f"{counter}{declarations}\n")
+        counter = (
+            f"extern uint32_t {prefix}_counts[];\n"
+            f"#define POLL_COUNTED(i) do {{ {prefix}_counts[i]++; POLL(); }} while (0)\n"
+            + (CHARGED_POLL if CHARGED else "")
+        )
+        write_if_changed(
+            out / f"{prefix}_functions.h",
+            f'#include "../../runtime/modules.h"\nextern uint32_t {prefix}_code, {prefix}_section[], {prefix}_import[];\n'
+            f"{counter}{declarations}\n",
+        )
         written, unknown = write_groups(program, functions, addresses, fast, out, prefix=prefix)
     finally:
         MODULE = None
@@ -1005,36 +1206,49 @@ def emit_module(module, number, base, imports, out, exports, program_starts, cou
         elif site[0] == "fixed":
             sites.append(f"{{3, 0x{site[1]:x}u, 0, 0, 0x{site[2]:x}u}}")
         else:
-            sites.append(f"{{2, 0x{site[1]:x}u, 0x{site[2]:x}u, 0x{site[3]:x}u, 0x{exports.get(module.imports[index], 0):x}u}}")
+            sites.append(
+                f"{{2, 0x{site[1]:x}u, 0x{site[2]:x}u, 0x{site[3]:x}u, 0x{exports.get(module.imports[index], 0):x}u}}"
+            )
     layout = REL_LAYOUT if module.kind == "rel" else RSO_LAYOUT
-    table_at = modules.REL_HEADER_BYTES[modules.big32(module.data, 0x1c)] if module.kind == "rel" else modules.HEADER_BYTES
-    lines = [f'#include "{prefix}_functions.h"', '#include "../../runtime/modules.h"',
-             f"uint32_t {prefix}_code, {prefix}_section[{len(module.sections)}], {prefix}_import[{max(1, import_count)}];",
-             f"uint32_t {prefix}_counts[{max(1, len(addresses))}];",
-             f"static const ModuleFunction {prefix}_functions[] = {{" + ",".join(
-                 f"{{0x{a - base:x}u,{function_name(a)}}}" for a in addresses) + "};",
-             f"static const uint32_t {prefix}_exports[] = {{" + ",".join(f"0x{e:x}u" for e in export_offsets or [0]) + "};",
-             f"static const uint32_t {prefix}_relocated[] = {{" + ",".join(
-                 f"0x{r:x}u" for r in sorted(prepared.relocated_words)) + "};",
-             f"static const ImportSite {prefix}_sites[] = {{" + ",".join(sites or ["{0, 0, 0, 0, 0}"]) + "};"]
-    entry = (f'{{"{module.name}", 0x{code_start:x}u, 0x{len(prepared.code):x}u, {len(module.sections)}, {prepared.section}, '
-             f"{layout[0]}, {layout[1]}, 0x{table_at:x}u, {module.module_id}u, "
-             f"{prefix}_functions, {len(addresses)}, {prefix}_exports, {len(export_offsets)}, "
-             f"{prefix}_relocated, {len(prepared.relocated_words)}, 0x{prepared.check:x}ull, "
-             f"{prefix}_sites, {import_count}, &{prefix}_code, {prefix}_section, {prefix}_import, "
-             f"{prefix + '_counts' if counting else '0'}}}")
+    table_at = (
+        modules.REL_HEADER_BYTES[modules.big32(module.data, 0x1C)] if module.kind == "rel" else modules.HEADER_BYTES
+    )
+    lines = [
+        f'#include "{prefix}_functions.h"',
+        '#include "../../runtime/modules.h"',
+        f"uint32_t {prefix}_code, {prefix}_section[{len(module.sections)}], {prefix}_import[{max(1, import_count)}];",
+        f"uint32_t {prefix}_counts[{max(1, len(addresses))}];",
+        f"static const ModuleFunction {prefix}_functions[] = {{"
+        + ",".join(f"{{0x{a - base:x}u,{function_name(a)}}}" for a in addresses)
+        + "};",
+        f"static const uint32_t {prefix}_exports[] = {{" + ",".join(f"0x{e:x}u" for e in export_offsets or [0]) + "};",
+        f"static const uint32_t {prefix}_relocated[] = {{"
+        + ",".join(f"0x{r:x}u" for r in sorted(prepared.relocated_words))
+        + "};",
+        f"static const ImportSite {prefix}_sites[] = {{" + ",".join(sites or ["{0, 0, 0, 0, 0}"]) + "};",
+    ]
+    entry = (
+        f'{{"{module.name}", 0x{code_start:x}u, 0x{len(prepared.code):x}u, {len(module.sections)}, {prepared.section}, '
+        f"{layout[0]}, {layout[1]}, 0x{table_at:x}u, {module.module_id}u, "
+        f"{prefix}_functions, {len(addresses)}, {prefix}_exports, {len(export_offsets)}, "
+        f"{prefix}_relocated, {len(prepared.relocated_words)}, 0x{prepared.check:x}ull, "
+        f"{prefix}_sites, {import_count}, &{prefix}_code, {prefix}_section, {prefix}_import, "
+        f"{prefix + '_counts' if counting else '0'}}}"
+    )
     lines.append(f"const Module {prefix}_module = {entry};")
     write_if_changed(out / f"{prefix}_table.c", "\n".join(lines) + "\n")
     fast_count = len(fast & set(addresses))
-    print(f"{module.name}: {len(addresses)} functions in {len(written)} files, {len(called)} program functions called directly"
-          + (f", {fast_count} compiled for speed and {len(addresses) - fast_count} quickly" if counting else ""))
+    print(
+        f"{module.name}: {len(addresses)} functions in {len(written)} files, {len(called)} program functions called directly"
+        + (f", {fast_count} compiled for speed and {len(addresses) - fast_count} quickly" if counting else "")
+    )
     if unknown:
         print(f"{module.name} not yet translated:", unknown.most_common(20))
     return prefix
 
 
 # Where a linked module's header gives its section count and section table.
-RSO_LAYOUT, REL_LAYOUT = (0x08, 0x0c), (0x0c, 0x10)
+RSO_LAYOUT, REL_LAYOUT = (0x08, 0x0C), (0x0C, 0x10)
 
 
 def write_modules(found, out, exports, program_starts, module_counts=None):
@@ -1057,7 +1271,7 @@ def write_modules(found, out, exports, program_starts, module_counts=None):
         # function it branches to, which is at most one per relocation.
         stand_ins = len(module.imports) + len(module.fixed) + len(module.external)
         base = align_up(imports + 4 * stand_ins, MODULE_ALIGN) + MODULE_ALIGN
-        if base >= 0xfff00000:
+        if base >= 0xFFF00000:
             raise SystemExit("the modules' code doesn't fit in the stand-in space")
         if prefix is None:
             for stale in out.glob(f"m{number}_*"):
@@ -1067,9 +1281,12 @@ def write_modules(found, out, exports, program_starts, module_counts=None):
     for stale in out.glob("m*_*.[ch]"):  # From a build with more modules.
         if re.fullmatch(r"m(\d+)_.*", stale.name) and f"m{stale.name[1:].split('_')[0]}" not in prefixes:
             stale.unlink()
-    write_if_changed(out / "modules.c", '#include "../../runtime/modules.h"\n'
-                     + "".join(f"extern const Module {prefix}_module;\n" for prefix in prefixes)
-                     + f"const Module *const title_modules[] = {{{', '.join(f'&{p}_module' for p in prefixes) or '0'}}};\n")
+    write_if_changed(
+        out / "modules.c",
+        '#include "../../runtime/modules.h"\n'
+        + "".join(f"extern const Module {prefix}_module;\n" for prefix in prefixes)
+        + f"const Module *const title_modules[] = {{{', '.join(f'&{p}_module' for p in prefixes) or '0'}}};\n",
+    )
     return len(prefixes)
 
 
@@ -1127,8 +1344,7 @@ def write_groups(program, functions, addresses, fast, out, jobs=None, prefix="")
 
 
 # Functions in the quick tier count their runs into title_counts, by their index in the table.
-COUNTING = ("extern uint32_t title_counts[];\n"
-            "#define POLL_COUNTED(i) do { title_counts[i]++; POLL(); } while (0)\n")
+COUNTING = "extern uint32_t title_counts[];\n#define POLL_COUNTED(i) do { title_counts[i]++; POLL(); } while (0)\n"
 
 
 def option_values(name):
@@ -1171,8 +1387,12 @@ def choose_fast(counts):
 
 def virtual_bluetooth_keeps(entry):
     """Whether the program's own code stays for this entry with --virtual-bluetooth."""
-    return (entry.get("body") in DIRECT_INPUT or "Bluetooth" in entry["name"] or entry["name"].startswith("KPADRead")
-            or entry.get("group") == "board")
+    return (
+        entry.get("body") in DIRECT_INPUT
+        or "Bluetooth" in entry["name"]
+        or entry["name"].startswith("KPADRead")
+        or entry.get("group") == "board"
+    )
 
 
 def main():
@@ -1198,9 +1418,14 @@ def main():
         # remote too, so standing in for it with the board's sensors blanks the remote.
         # The board's entries are told apart by their reasons, noted before they were made
         # optional above.
-        replaced = {address: entry for address, entry in replaced.items()
-                    if entry[1] not in DIRECT_INPUT and "Bluetooth" not in entry[0] and not entry[0].startswith("KPADRead")
-                    and entry[0] not in board}
+        replaced = {
+            address: entry
+            for address, entry in replaced.items()
+            if entry[1] not in DIRECT_INPUT
+            and "Bluetooth" not in entry[0]
+            and not entry[0].startswith("KPADRead")
+            and entry[0] not in board
+        }
     REPLACED.update(replaced)
     IDLE_LOOPS.update(idle_loops)
     for path in option_values("--discovered"):
@@ -1224,8 +1449,10 @@ def main():
     check_replaced(starts)
     addresses = sorted(starts)
     declarations = "\n".join(f"void {function_name(a)}(void);" for a in addresses)
-    write_if_changed(out / "functions.h",
-                     f'#include "../../runtime/cpu.h"\n{COUNTING}{CHARGED_POLL if CHARGED else ""}{declarations}\n')
+    write_if_changed(
+        out / "functions.h",
+        f'#include "../../runtime/cpu.h"\n{COUNTING}{CHARGED_POLL if CHARGED else ""}{declarations}\n',
+    )
 
     profile = option_values("--profile")
     counting = bool(profile)
@@ -1241,13 +1468,19 @@ def main():
         f"const TitleFunction title_functions[] = {{\n{table}\n}};\n{counts}",
     )
     fast_count = len(fast & starts)
-    print(f"{len(addresses)} functions in {len(written)} files" +
-          (f", {fast_count} compiled for speed and {len(addresses) - fast_count} quickly" if counting else ""))
+    print(
+        f"{len(addresses)} functions in {len(written)} files"
+        + (f", {fast_count} compiled for speed and {len(addresses) - fast_count} quickly" if counting else "")
+    )
     print("not yet translated:", unknown.most_common(40))
     module_count = write_modules(found, out, exports, starts, module_counts)
     apploader = emit_apploader(dol.parent, out, program)
-    write_if_changed(out / "title.c", title_description(dol.read_bytes(), discs.title(dol.parent.parent), values,
-                                                        len(addresses), module_count, apploader, counting))
+    write_if_changed(
+        out / "title.c",
+        title_description(
+            dol.read_bytes(), discs.title(dol.parent.parent), values, len(addresses), module_count, apploader, counting
+        ),
+    )
 
 
 if __name__ == "__main__":

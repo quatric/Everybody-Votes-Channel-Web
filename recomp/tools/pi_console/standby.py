@@ -25,6 +25,7 @@ With --user it drives the user's own services (systemctl --user) and keeps its c
 file in $XDG_RUNTIME_DIR, which tries it out without root: the power button and the
 remotes' connections need root to read and drop, the control file still works.
 """
+
 import glob
 import os
 import pwd
@@ -165,7 +166,9 @@ def watch_control():
 def console_user():
     try:
         with open("/etc/wii-recomp/console.conf") as source:
-            name = dict(line.strip().split("=", 1) for line in source if "=" in line and not line.startswith("#")).get("USER")
+            name = dict(line.strip().split("=", 1) for line in source if "=" in line and not line.startswith("#")).get(
+                "USER"
+            )
         return pwd.getpwnam(name) if name else None
     except (OSError, KeyError):
         return None

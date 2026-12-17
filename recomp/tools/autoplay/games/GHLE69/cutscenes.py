@@ -2,6 +2,7 @@
 without save, then A every few seconds, reading the screen and taking a picture each
 time. The same presses at the same times each run, so two runs can be compared frame
 time for frame time. SECONDS (150) sets how long."""
+
 import os
 
 SECONDS = float(os.environ.get("SECONDS", 150))

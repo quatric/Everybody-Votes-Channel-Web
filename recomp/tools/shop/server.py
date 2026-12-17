@@ -17,6 +17,7 @@ Browsing is all it offers. Nothing here hands out titles, and the Shop's downloa
 servers aren't routed at all, so a download ends with the Shop's own error message.
 Every request is logged to stderr, which is the console's log.
 """
+
 import argparse
 import hashlib
 import os
@@ -99,8 +100,12 @@ class Handler(BaseHTTPRequestHandler):
             log("  " + body[:600].decode("utf-8", "replace").replace("\n", " "))
         if host == "conntest.nintendowifi.net":
             # What Nintendo's test page answered: a short page, and this header.
-            self.reply(200, b"<html><head><title>HTML Page</title></head><body bgcolor=\"#FFFFFF\">"
-                            b"This is test.html page</body></html>", headers=[("X-Organization", "Nintendo")])
+            self.reply(
+                200,
+                b'<html><head><title>HTML Page</title></head><body bgcolor="#FFFFFF">'
+                b"This is test.html page</body></html>",
+                headers=[("X-Organization", "Nintendo")],
+            )
             return
         if host == "cfh.wapp.wii.com" and self.path.startswith("/eula/"):
             # The agreement program shows this page in its own window, with its own buttons
@@ -126,13 +131,13 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             return
         if path.startswith("/oss/serv/"):
-            page = self.server.page(path[len("/oss/serv/"):], query)
+            page = self.server.page(path[len("/oss/serv/") :], query)
             if page is not None:
                 self.reply(200, page.encode("utf-8"), headers=[("Cache-Control", "no-cache")])
                 return
         for prefix, folder in (("/oss/oss/common/", "oss/common"), ("/oss/thumbnails/", "thumbnails")):
             if path.startswith(prefix):
-                name = os.path.normpath(path[len(prefix):])
+                name = os.path.normpath(path[len(prefix) :])
                 if name.startswith("..") or os.path.isabs(name):
                     break
                 full = os.path.join(self.server.assets, folder, name)
@@ -141,8 +146,12 @@ class Handler(BaseHTTPRequestHandler):
                 if os.path.isfile(full):
                     with open(full, "rb") as source:
                         data = source.read()
-                    self.reply(200, data, content_type=TYPES.get(os.path.splitext(full)[1].lower(), "application/octet-stream"),
-                               headers=[("Cache-Control", "max-age=86400")])
+                    self.reply(
+                        200,
+                        data,
+                        content_type=TYPES.get(os.path.splitext(full)[1].lower(), "application/octet-stream"),
+                        headers=[("Cache-Control", "max-age=86400")],
+                    )
                     return
         self.reply(404, b"")
 
@@ -168,8 +177,9 @@ class Server(ThreadingHTTPServer):
             "B_01.jsp": lambda: pages.kind_menu(catalogue, kind if kind in pages.KINDS else "vc"),
             "B_02.jsp": lambda: pages.systems(catalogue),
             "B_03.jsp": lambda: pages.genres(catalogue, kind if kind in pages.KINDS else "vc"),
-            "B_04.jsp": lambda: pages.title_list(catalogue, kind, query.get("system"), query.get("genre"),
-                                                 query.get("order", "popular"), number),
+            "B_04.jsp": lambda: pages.title_list(
+                catalogue, kind, query.get("system"), query.get("genre"), query.get("order", "popular"), number
+            ),
             "B_05.jsp": lambda: pages.details(catalogue, query.get("titleId")),
             "B_06.jsp": lambda: pages.refused(catalogue, query.get("titleId"), bool(query.get("gift"))),
         }

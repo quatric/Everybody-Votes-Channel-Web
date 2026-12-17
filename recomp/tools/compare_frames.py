@@ -13,6 +13,7 @@ Exits with 1 if any frame's difference is above the threshold, a frame has no pa
 or two frames differ in size without --resize. With --out, each pair that differs gets
 a picture there: black where they match, brighter the more they differ.
 """
+
 import argparse
 import re
 import sys
@@ -72,7 +73,9 @@ def compare(folder_a, folder_b, out=None, threshold=0.0, resize=False):
         a = load(path_a)
         b = load(path_b, (a.shape[1], a.shape[0]) if resize else None)
         if a.shape != b.shape:
-            print(f"{number:5} sizes differ: {a.shape[1]}x{a.shape[0]} and {b.shape[1]}x{b.shape[0]}; --resize compares them anyway")
+            print(
+                f"{number:5} sizes differ: {a.shape[1]}x{a.shape[0]} and {b.shape[1]}x{b.shape[0]}; --resize compares them anyway"
+            )
             matched = False
             continue
         change, result = measure(a, b)
@@ -82,7 +85,9 @@ def compare(folder_a, folder_b, out=None, threshold=0.0, resize=False):
         if out and result["largest"]:
             save_difference(change, Path(out) / f"diff-{number:04}.png")
     if differences:
-        print(f"mean {sum(differences) / len(differences):.4f}, worst {max(differences):.4f}, over {len(differences)} frames")
+        print(
+            f"mean {sum(differences) / len(differences):.4f}, worst {max(differences):.4f}, over {len(differences)} frames"
+        )
     return matched
 
 
@@ -92,7 +97,9 @@ def main():
     parser.add_argument("b")
     parser.add_argument("--out", help="folder for difference pictures")
     parser.add_argument("--threshold", type=float, default=0.0, help="the difference allowed per frame, in percent")
-    parser.add_argument("--resize", action="store_true", help="scale b's frames to a's size, for two different resolutions")
+    parser.add_argument(
+        "--resize", action="store_true", help="scale b's frames to a's size, for two different resolutions"
+    )
     arguments = parser.parse_args()
     sys.exit(0 if compare(arguments.a, arguments.b, arguments.out, arguments.threshold, arguments.resize) else 1)
 

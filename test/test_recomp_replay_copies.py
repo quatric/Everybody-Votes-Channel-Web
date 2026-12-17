@@ -5,6 +5,7 @@ processor would, or peeks and pokes the picture. Expected bytes come from the fo
 layouts: RGB565 is big-endian 5, 6 and 5 bits, RGBA8 a block of alpha and red pairs then
 one of green and blue, and intensity is Y = (66 R + 129 G + 25 B + 4096) / 256, rounded.
 """
+
 import mmap
 import shutil
 import subprocess
@@ -40,9 +41,17 @@ class Played(unittest.TestCase):
         recording = self.folder / "scene.dff"
         # A frame is its commands, or its commands and the memory updates landing among them.
         frames = [frame if isinstance(frame, tuple) else (frame, []) for frame in frames]
-        shown = [(commands + (show_frame() if show_last or i + 1 < len(frames) else b""), updates) for i, (commands, updates) in enumerate(frames)]
+        shown = [
+            (commands + (show_frame() if show_last or i + 1 < len(frames) else b""), updates)
+            for i, (commands, updates) in enumerate(frames)
+        ]
         write_dff(recording, state or textured_state(), shown)
-        result = subprocess.run([str(program()), str(recording), str(self.folder / "frames"), *arguments], capture_output=True, text=True, timeout=120)
+        result = subprocess.run(
+            [str(program()), str(recording), str(self.folder / "frames"), *arguments],
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.log = result.stdout + result.stderr
         return result
@@ -57,11 +66,11 @@ class Played(unittest.TestCase):
 class CopiesInMemory(Played):
     def test_rgb565_lands_as_its_bytes(self):
         made = flat_quad(RED, 0, 0, 64, 64) + copy_picture(TARGET, COPY_RGB565)
-        self.assertEqual(self.memory([made], TARGET, 64 * 64 * 2), bytes([0xc8, 0xe7]) * (64 * 64))
+        self.assertEqual(self.memory([made], TARGET, 64 * 64 * 2), bytes([0xC8, 0xE7]) * (64 * 64))
 
     def test_rgba8_lands_as_alpha_red_then_green_blue(self):
         made = flat_quad(RED, 0, 0, 64, 64) + copy_picture(TARGET, COPY_RGBA8, stride=16 * 64)
-        block = bytes([0xff, 200]) * 16 + bytes([30, 60]) * 16  # An RGB8 picture's alpha is full.
+        block = bytes([0xFF, 200]) * 16 + bytes([30, 60]) * 16  # An RGB8 picture's alpha is full.
         self.assertEqual(self.memory([made], TARGET, 64 * 64 * 4), block * (16 * 16))
 
     def test_intensity_lands_as_y(self):
@@ -74,7 +83,11 @@ class CopiesInMemory(Played):
 
     def test_half_size_averages_each_box(self):
         # Boxes start at x 63: the first holds a red and a green column, the rest green.
-        made = flat_quad(RED, 0, 0, 64, 64) + flat_quad(GREEN, 64, 0, 128, 64) + copy_picture(TARGET, COPY_RGBA8 | HALF, 8, 8, stride=64, x=63)
+        made = (
+            flat_quad(RED, 0, 0, 64, 64)
+            + flat_quad(GREEN, 64, 0, 128, 64)
+            + copy_picture(TARGET, COPY_RGBA8 | HALF, 8, 8, stride=64, x=63)
+        )
         data = self.memory([made], TARGET, 64)
         mixed = [(a + b) // 2 for a, b in zip(RED, GREEN)]
         for found, wanted in zip([data[1], data[32], data[33]], mixed):
@@ -85,10 +98,15 @@ class CopiesInMemory(Played):
         state = textured_state()
         bp = state[0]
         bp[0x40] = 1 << 4  # Depth written, so the clear reaches it.
-        made = (bp_command(0x51, 0x123456) + copy_picture(TARGET + 0x10000, COPY_RGBA8 | CLEAR, stride=16 * 64) + bp_command(0x43, 3)
-                + copy_picture(TARGET, COPY_RGBA8, stride=16 * 64) + bp_command(0x43, 0))
+        made = (
+            bp_command(0x51, 0x123456)
+            + copy_picture(TARGET + 0x10000, COPY_RGBA8 | CLEAR, stride=16 * 64)
+            + bp_command(0x43, 3)
+            + copy_picture(TARGET, COPY_RGBA8, stride=16 * 64)
+            + bp_command(0x43, 0)
+        )
         data = self.memory([made], TARGET, 64, state=state)
-        self.assertEqual(data[:2], bytes([0xff, 0x12]))
+        self.assertEqual(data[:2], bytes([0xFF, 0x12]))
         self.assertEqual(data[32:34], bytes([0x34, 0x56]))
 
     def test_a_late_copy_stays_off_a_page_written_after_it(self):
@@ -103,13 +121,15 @@ class CopiesInMemory(Played):
         updates = [(len(made), end + 0x40, b"\x01\x02\x03\x04"), (len(made), end - 0x80, b"\x11\x22\x33\x44")]
         data = self.memory([(made, updates), b"", b""], end - 0x100, 0x100)
         self.assertEqual(data[0x80:0x84], b"\x11\x22\x33\x44")
-        self.assertEqual(data[:0x80] + data[0x84:], bytes(0xfc))
+        self.assertEqual(data[:0x80] + data[0x84:], bytes(0xFC))
         self.assertIn("1 pages kept from a copy as the game wrote into them", self.log)
         # The copy's start takes it if it's on a page of its own, still held, and keeps what
         # was there if it shares the written page, as with 16 KiB pages on the Pi.
         page = mmap.PAGESIZE
         landed = target // page != (end - 0x80) // page
-        self.assertEqual(self.memory([(made, updates), b"", b""], target, 2), bytes([0xc8, 0xe7]) if landed else bytes(2))
+        self.assertEqual(
+            self.memory([(made, updates), b"", b""], target, 2), bytes([0xC8, 0xE7]) if landed else bytes(2)
+        )
 
     def test_a_copy_made_again_each_frame_still_lands_when_it_stops(self):
         # Made again at the same place every frame beside data the game writes, as Galaxy 2
@@ -120,7 +140,7 @@ class CopiesInMemory(Played):
         made = [flat_quad(RED if i < 7 else GREEN, 0, 0, 64, 64) + copy_picture(target, COPY_RGB565) for i in range(8)]
         frames = [(commands, [(len(commands), end + 0x40, bytes([i]))]) for i, commands in enumerate(made)]
         data = self.memory(frames + [b"", b"", b""], end - 0x100, 0x100)
-        self.assertEqual(data, bytes([0x15, 0xa5]) * 0x80)
+        self.assertEqual(data, bytes([0x15, 0xA5]) * 0x80)
         self.assertNotIn("waited for the card", self.log)
 
     def test_a_late_copy_lands_on_a_page_only_beside_it_written(self):
@@ -129,16 +149,21 @@ class CopiesInMemory(Played):
         made = flat_quad(RED, 0, 0, 64, 64) + copy_picture(target, COPY_RGB565)
         end = target + 64 * 64 * 2
         data = self.memory([(made, [(len(made), end + 0x40, b"\x01\x02\x03\x04")]), b"", b""], end - 0x100, 0x144)
-        self.assertEqual(data[:0x100], bytes([0xc8, 0xe7]) * 0x80)
+        self.assertEqual(data[:0x100], bytes([0xC8, 0xE7]) * 0x80)
         self.assertEqual(data[0x140:0x144], b"\x01\x02\x03\x04")
 
     def test_a_copy_read_once_is_read_back_as_it_is_made(self):
         # The first frame's smaller texture reads the copy from memory, so the next copy
         # there is read back at once, and lands in memory as a later picture is shown.
-        first = flat_quad(RED, 0, 0, 64, 64) + copy_picture(TARGET, COPY_RGB565) + use_texture(TARGET, 32, 32, 4) + textured_quad(200, 200, 300, 300)
+        first = (
+            flat_quad(RED, 0, 0, 64, 64)
+            + copy_picture(TARGET, COPY_RGB565)
+            + use_texture(TARGET, 32, 32, 4)
+            + textured_quad(200, 200, 300, 300)
+        )
         again = flat_quad(GREEN, 0, 0, 64, 64) + copy_picture(TARGET, COPY_RGB565)
         data = self.memory([first, again, b"", b""], TARGET, 2)
-        self.assertEqual(data, bytes([0x15, 0xa5]))  # Green: 2, 45 and 5.
+        self.assertEqual(data, bytes([0x15, 0xA5]))  # Green: 2, 45 and 5.
         # Only the first, read as a texture in the frame it was made, waited for the card.
         self.assertEqual(self.log.count("waited for the card"), 1)
 
@@ -148,10 +173,10 @@ class CopiesInMemory(Played):
         big = flat_quad(RED, 0, 0, 64, 64) + copy_picture(TARGET, COPY_RGB565)
         small = flat_quad(GREEN, 0, 0, 64, 64) + copy_picture(TARGET, COPY_RGB565, 32, 32, stride=16 * 32)
         data = self.memory([big + small], TARGET, 64 * 64 * 2)
-        self.assertEqual(data[:2], bytes([0x15, 0xa5]))  # Green, from the small copy's first tile.
-        self.assertEqual(data[256:258], bytes([0xc8, 0xe7]))  # The big one's, in the gap between the small one's rows.
-        self.assertEqual(data[512:514], bytes([0x15, 0xa5]))  # The small one's second row of tiles.
-        self.assertEqual(data[8 * 512:8 * 512 + 2], bytes([0xc8, 0xe7]))  # The big one's, past the small one's rows.
+        self.assertEqual(data[:2], bytes([0x15, 0xA5]))  # Green, from the small copy's first tile.
+        self.assertEqual(data[256:258], bytes([0xC8, 0xE7]))  # The big one's, in the gap between the small one's rows.
+        self.assertEqual(data[512:514], bytes([0x15, 0xA5]))  # The small one's second row of tiles.
+        self.assertEqual(data[8 * 512 : 8 * 512 + 2], bytes([0xC8, 0xE7]))  # The big one's, past the small one's rows.
         self.assertIn("1 kept apart from a later one, 0 landed early, 0 waited for", self.log)
 
 
@@ -164,14 +189,25 @@ class PeeksAndPokes(Played):
     def test_a_peek_reads_the_picture(self):
         # Alpha reads as 0 in the PE's first alpha read mode.
         made = flat_quad(RED, 0, 0, 64, 64)
-        self.assertEqual(self.peeks([made], "--peek", hex(efb(10, 10)), "--peek", hex(efb(700, 10))), [0x00c81e3c, 0])
+        self.assertEqual(self.peeks([made], "--peek", hex(efb(10, 10)), "--peek", hex(efb(700, 10))), [0x00C81E3C, 0])
 
     def test_a_poke_reads_back(self):
-        found = self.peeks([b""], "--poke", f"{efb(100, 100):#x}=0xff112233", "--peek", hex(efb(100, 100)), "--peek", hex(efb(101, 100)),
-                           "--poke", f"{efb(5, 6, True):#x}=0xabcdef", "--peek", hex(efb(5, 6, True)))
+        found = self.peeks(
+            [b""],
+            "--poke",
+            f"{efb(100, 100):#x}=0xff112233",
+            "--peek",
+            hex(efb(100, 100)),
+            "--peek",
+            hex(efb(101, 100)),
+            "--poke",
+            f"{efb(5, 6, True):#x}=0xabcdef",
+            "--peek",
+            hex(efb(5, 6, True)),
+        )
         self.assertEqual(found[0], 0x00112233)
         self.assertNotEqual(found[1], 0x00112233)  # Only that pixel.
-        self.assertEqual(found[2], 0xabcdef)
+        self.assertEqual(found[2], 0xABCDEF)
 
     def test_a_depth_peek_reads_a_clear(self):
         state = textured_state()
@@ -193,7 +229,7 @@ class BoundingBox(Played):
 
     def start(self):
         # Left 1023 and right 0, top 1023 and bottom 0: anything drawn widens it.
-        return bp_command(0x55, 0x3ff) + bp_command(0x56, 0x3ff)
+        return bp_command(0x55, 0x3FF) + bp_command(0x56, 0x3FF)
 
     def test_drawn_pixels_widen_it_in_squares_of_two(self):
         # Pixels 101 to 150 across and 120 to 200 down, rounded out to whole squares of 2 by 2.

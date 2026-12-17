@@ -18,7 +18,7 @@ def candidates():
 DOL = next((path for path in candidates() if path.exists()), None)
 
 
-REPLACED.update({0x80139830: ("KPADRead", "input_read();"), 0x801455e0: ("OSPanic", "guest_panic();")})
+REPLACED.update({0x80139830: ("KPADRead", "input_read();"), 0x801455E0: ("OSPanic", "guest_panic();")})
 
 
 class Instructions(unittest.TestCase):
@@ -27,46 +27,46 @@ class Instructions(unittest.TestCase):
         self.assertEqual(emit(0, word, name), text)
 
     def test_add_immediate_shifted(self):
-        self.case(0x3c608000, "addis", "cpu.r[3] = 0x80000000u;")
+        self.case(0x3C608000, "addis", "cpu.r[3] = 0x80000000u;")
 
     def test_load_uses_register_zero_as_zero(self):
         self.case(0x80600010, "lwz", "cpu.r[3] = rd32((uint32_t)(16));")
 
     def test_store_with_update_writes_base_last(self):
         # Through r1, the stack: always memory, so the store skips the hardware check.
-        self.case(0x9421ffe0, "stwu", "{ uint32_t e = (cpu.r[1] + -32); wr32s(e, cpu.r[1]); cpu.r[1] = e; }")
-        self.case(0x9423ffe0, "stwu", "{ uint32_t e = (cpu.r[3] + -32); wr32(e, cpu.r[1]); cpu.r[3] = e; }")
+        self.case(0x9421FFE0, "stwu", "{ uint32_t e = (cpu.r[1] + -32); wr32s(e, cpu.r[1]); cpu.r[1] = e; }")
+        self.case(0x9423FFE0, "stwu", "{ uint32_t e = (cpu.r[3] + -32); wr32(e, cpu.r[1]); cpu.r[3] = e; }")
 
     def test_rotate_mask(self):
-        self.case(0x5464043e, "rlwinm", "cpu.r[4] = rotl(cpu.r[3], 0) & 0xffffu;")
+        self.case(0x5464043E, "rlwinm", "cpu.r[4] = rotl(cpu.r[3], 0) & 0xffffu;")
 
     def test_record_form_sets_condition(self):
-        self.case(0x7c632215, "add", "cpu.r[3] = cpu.r[3] + cpu.r[4];cpu.cr[0] = cr_compare((int32_t)cpu.r[3], 0);")
+        self.case(0x7C632215, "add", "cpu.r[3] = cpu.r[3] + cpu.r[4];cpu.cr[0] = cr_compare((int32_t)cpu.r[3], 0);")
 
     def test_time_base_reads_are_runtime_calls(self):
-        self.case(0x7c6d42e6, "mftb", "cpu.r[3] = (uint32_t)(guest_time_base() >> 32);")
-        self.case(0x7c8c42e6, "mftb", "cpu.r[4] = (uint32_t)guest_time_base();")
+        self.case(0x7C6D42E6, "mftb", "cpu.r[3] = (uint32_t)(guest_time_base() >> 32);")
+        self.case(0x7C8C42E6, "mftb", "cpu.r[4] = (uint32_t)guest_time_base();")
 
     def test_setting_the_clock_reaches_the_runtime(self):
-        self.case(0x7c7c43a6, "mtspr", "cpu.spr[284] = cpu.r[3]; guest_time_base_set(0, cpu.r[3]);")
-        self.case(0x7c7d43a6, "mtspr", "cpu.spr[285] = cpu.r[3]; guest_time_base_set(1, cpu.r[3]);")
+        self.case(0x7C7C43A6, "mtspr", "cpu.spr[284] = cpu.r[3]; guest_time_base_set(0, cpu.r[3]);")
+        self.case(0x7C7D43A6, "mtspr", "cpu.spr[285] = cpu.r[3]; guest_time_base_set(1, cpu.r[3]);")
 
     def test_a_cache_hint_does_nothing(self):
-        self.case(0x7c0435ec, "dcba", ";")
+        self.case(0x7C0435EC, "dcba", ";")
 
     def test_overflow_form_writes_overflow(self):
-        self.case(0x7c632614, "add", "cpu.r[3] = add_overflow(cpu.r[3], cpu.r[4], 0);")
+        self.case(0x7C632614, "add", "cpu.r[3] = add_overflow(cpu.r[3], cpu.r[4], 0);")
 
     def test_float_record_form_copies_status(self):
-        self.case(0xfc20102b, "fadd", "cpu.f[1] = cpu.f[0] + cpu.f[2]; cpu.cr[1] = (uint8_t)(cpu.fpscr >> 28);")
+        self.case(0xFC20102B, "fadd", "cpu.f[1] = cpu.f[0] + cpu.f[2]; cpu.cr[1] = (uint8_t)(cpu.fpscr >> 28);")
 
     def test_fctiwz_doesnt_read_the_rounding_mode(self):
-        self.case(0xfc20101e, "fctiwz", "cpu.f[1] = float_to_int(cpu.f[2], ROUND_TOWARD_ZERO);")
-        self.case(0xfc20101c, "fctiw", "cpu.f[1] = float_to_int(cpu.f[2], cpu.fpscr & FPSCR_ROUNDING);")
+        self.case(0xFC20101E, "fctiwz", "cpu.f[1] = float_to_int(cpu.f[2], ROUND_TOWARD_ZERO);")
+        self.case(0xFC20101C, "fctiw", "cpu.f[1] = float_to_int(cpu.f[2], cpu.fpscr & FPSCR_ROUNDING);")
 
     def test_a_call_to_the_next_line_only_sets_the_link_register(self):
         start = 0x80100000
-        words = {start: 0x48000005, start + 4: 0x7c6802a6, start + 8: 0x4e800020}
+        words = {start: 0x48000005, start + 4: 0x7C6802A6, start + 8: 0x4E800020}
 
         class Words:
             word = staticmethod(words.__getitem__)
@@ -120,7 +120,9 @@ class Charges(unittest.TestCase):
 
     START = 0x80100000
     # addi r3,r3,1; mullw r4,r3,r3; cmpwi r3,10; blt start; divw r5,r4,r3; blr
-    WORDS = dict(zip(range(START, START + 24, 4), (0x38630001, 0x7c8319d6, 0x2c03000a, 0x4180fff4, 0x7ca41bd6, 0x4e800020)))
+    WORDS = dict(
+        zip(range(START, START + 24, 4), (0x38630001, 0x7C8319D6, 0x2C03000A, 0x4180FFF4, 0x7CA41BD6, 0x4E800020))
+    )
 
     def text(self, charged):
         class Words:
@@ -155,6 +157,7 @@ class Charges(unittest.TestCase):
         REPLACED[start] = ("made up", "stand_in();")
         saved = emit_module.CHARGED
         try:
+
             class Words:
                 word = staticmethod(self.WORDS.__getitem__)
 
@@ -169,8 +172,10 @@ class Charges(unittest.TestCase):
             del REPLACED[start]
 
     def test_costs_are_dolphins(self):
-        self.assertEqual([emit_module.cycles(name) for name in ("addi", "mulli", "mullw", "lmw", "fdivs", "fdiv", "divwu", None)],
-                         [1, 3, 5, 11, 17, 31, 40, 1])
+        self.assertEqual(
+            [emit_module.cycles(name) for name in ("addi", "mulli", "mullw", "lmw", "fdivs", "fdiv", "divwu", None)],
+            [1, 3, 5, 11, 17, 31, 40, 1],
+        )
 
 
 if __name__ == "__main__":

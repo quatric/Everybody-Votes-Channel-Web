@@ -6,15 +6,16 @@ that points at code. Each function is followed through its branches.
 
 Usage: recomp/translate/functions.py extracted/sys/main.dol
 """
+
 import struct
 import sys
 from pathlib import Path
 
 from decode import Program, name_of
 
-BLR = 0x4e800020
-BCTR = 0x4e800420
-RFI = 0x4c000064
+BLR = 0x4E800020
+BCTR = 0x4E800420
+RFI = 0x4C000064
 
 
 def signed(value, bits):
@@ -26,12 +27,12 @@ def branch_target(address, word):
     primary = word >> 26
     absolute = word & 2
     if primary == 18:
-        offset = signed(word & 0x3fffffc, 26)
+        offset = signed(word & 0x3FFFFFC, 26)
     elif primary == 16:
-        offset = signed(word & 0xfffc, 16)
+        offset = signed(word & 0xFFFC, 16)
     else:
         return None
-    return (offset if absolute else address + offset) & 0xffffffff, bool(word & 1)
+    return (offset if absolute else address + offset) & 0xFFFFFFFF, bool(word & 1)
 
 
 def is_conditional(word):
@@ -92,13 +93,13 @@ def built_pointers(program):
         primary = word >> 26
         target, source = (word >> 21) & 31, (word >> 16) & 31
         if primary == 15 and source == 0:
-            high[target] = (word & 0xffff) << 16
+            high[target] = (word & 0xFFFF) << 16
         elif primary == 14 and source in high:
-            value = (high[source] + signed(word & 0xffff, 16)) & 0xffffffff
+            value = (high[source] + signed(word & 0xFFFF, 16)) & 0xFFFFFFFF
             if program.is_code(value) and not value & 3:
                 found.add(value)
         elif primary == 24 and target in high:
-            value = high[target] | (word & 0xffff)
+            value = high[target] | (word & 0xFFFF)
             if program.is_code(value) and not value & 3:
                 found.add(value)
     return found

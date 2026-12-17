@@ -1,5 +1,6 @@
 """compat_run.py: tiers, endings, the gap ranking and report, and its safety rules, all on
 made-up logs, gap files and pictures."""
+
 import contextlib
 import importlib.util
 import io
@@ -21,8 +22,10 @@ spec.loader.exec_module(compat)
 
 
 def second(n, draws, to_screen=60):
-    return (f"second {n}: {draws} draws, {to_screen} copies, {to_screen} to screen, {to_screen * 2} draw done, 0 new shaders, "
-            f"slowest 0.0 ms, worst frame 17.0 ms, passes 0, new pipelines 0\n")
+    return (
+        f"second {n}: {draws} draws, {to_screen} copies, {to_screen} to screen, {to_screen * 2} draw done, 0 new shaders, "
+        f"slowest 0.0 ms, worst frame 17.0 ms, passes 0, new pipelines 0\n"
+    )
 
 
 def seconds(*draws, to_screen=60):
@@ -30,8 +33,14 @@ def seconds(*draws, to_screen=60):
 
 
 def look(log_second, new=True, after_input=True, still_before=True, text="", new_text=False):
-    return {"log_second": log_second, "new_screen": new, "after_input": after_input, "still_before": still_before,
-            "text": text, "new_text": new_text}
+    return {
+        "log_second": log_second,
+        "new_screen": new,
+        "after_input": after_input,
+        "still_before": still_before,
+        "text": text,
+        "new_text": new_text,
+    }
 
 
 INVENTORY = """# Made-up inventory
@@ -54,13 +63,20 @@ INVENTORY = """# Made-up inventory
 
 class Log(unittest.TestCase):
     def test_parse_log_reads_seconds_fps_gaps_and_stops(self):
-        text = (second(1, 10) + "fps 59.9\ngap: cpu.alpha 0x4\n" + second(2, 20) + "fps 60.0\n"
-                + "gap: gx.gamma 0x0\nstop: no code at 80001234 (return address 80000000)\n")
+        text = (
+            second(1, 10)
+            + "fps 59.9\ngap: cpu.alpha 0x4\n"
+            + second(2, 20)
+            + "fps 60.0\n"
+            + "gap: gx.gamma 0x0\nstop: no code at 80001234 (return address 80000000)\n"
+        )
         parsed = compat.parse_log(text)
         self.assertEqual([s["draws"] for s in parsed["seconds"]], [10, 20])
         self.assertEqual(parsed["fps"], [59.9, 60.0])
-        self.assertEqual(parsed["gaps_met"], [{"id": "cpu.alpha", "detail": "0x4", "second": 1},
-                                              {"id": "gx.gamma", "detail": "0x0", "second": 2}])
+        self.assertEqual(
+            parsed["gaps_met"],
+            [{"id": "cpu.alpha", "detail": "0x4", "second": 1}, {"id": "gx.gamma", "detail": "0x0", "second": 2}],
+        )
         self.assertEqual(parsed["stops"], ["stop: no code at 80001234 (return address 80000000)"])
 
     def test_frame_rate_leaves_out_start_up(self):
@@ -91,7 +107,10 @@ class Tiers(unittest.TestCase):
         self.assertEqual(compat.classify(seconds(*[60] * 10), observations)[0], 1)
 
     def test_new_text_counts_as_an_answer(self):
-        observations = [look(2, new=False, new_text=True, text="Main Menu"), look(4, new=False, new_text=True, text="Options")]
+        observations = [
+            look(2, new=False, new_text=True, text="Main Menu"),
+            look(4, new=False, new_text=True, text="Options"),
+        ]
         self.assertEqual(compat.classify(seconds(*[60] * 5), observations)[0], 2)
 
     def test_heavy_drawing_after_menus_is_in_game(self):
@@ -139,9 +158,20 @@ class Report(unittest.TestCase):
         self.folder.cleanup()
 
     def game(self, ident, tier, gaps, near=()):
-        return {"id": ident, "tier": tier, "gaps": gaps, "near_stop": list(near), "reasons": ["made up"], "ended": "ran the whole time",
-                "ended_detail": "", "fps": {"median": 60.0, "low": 58.0, "seconds": 10}, "input_steps": 2, "pictures": 3,
-                "folder": "/nowhere", "last_text": ""}
+        return {
+            "id": ident,
+            "tier": tier,
+            "gaps": gaps,
+            "near_stop": list(near),
+            "reasons": ["made up"],
+            "ended": "ran the whole time",
+            "ended_detail": "",
+            "fps": {"median": 60.0, "low": 58.0, "seconds": 10},
+            "input_steps": 2,
+            "pictures": 3,
+            "folder": "/nowhere",
+            "last_text": "",
+        }
 
     def test_inventory_details_give_line_and_section(self):
         details = compat.gap_report.inventory_details(self.inventory)
@@ -150,9 +180,11 @@ class Report(unittest.TestCase):
         self.assertEqual(INVENTORY.splitlines()[details["gx.gamma"]["line"] - 1].split("`")[1], "gx.gamma")
 
     def test_ranking_weighs_games_tiers_and_status(self):
-        games = [self.game("AAAE01", 3, [("cpu.alpha", "0x0", 5), ("cpu.beta", "0x1", 9)]),
-                 self.game("BBBE01", 0, [("cpu.beta", "0x2", 1), ("gx.gamma", "0x0", 2), ("odd.thing", "0x0", 1)]),
-                 self.game("CCCE01", 1, [("cpu.alpha", "0x3", 1)], near=["cpu.alpha"])]
+        games = [
+            self.game("AAAE01", 3, [("cpu.alpha", "0x0", 5), ("cpu.beta", "0x1", 9)]),
+            self.game("BBBE01", 0, [("cpu.beta", "0x2", 1), ("gx.gamma", "0x0", 2), ("odd.thing", "0x0", 1)]),
+            self.game("CCCE01", 1, [("cpu.alpha", "0x3", 1)], near=["cpu.alpha"]),
+        ]
         ranked = compat.rank(games, compat.gap_report.inventory_details(self.inventory))
         scores = {r["id"]: r["score"] for r in ranked}
         # alpha: in game (1) + boots (3), missing (1.0), near one stop (+2). beta: 1 + 4 at partial (0.75).
@@ -163,8 +195,10 @@ class Report(unittest.TestCase):
         self.assertEqual(next(r for r in ranked if r["id"] == "odd.thing")["status"], "no row")
 
     def test_report_files(self):
-        games = [self.game("AAAE01", 2, [("cpu.alpha", "0x0", 5), ("gx.gamma", "0x0", 1)]),
-                 self.game("BBBE01", 0, [("cpu.alpha", "0x0", 1), ("odd.thing", "0x0", 1)])]
+        games = [
+            self.game("AAAE01", 2, [("cpu.alpha", "0x0", 5), ("gx.gamma", "0x0", 1)]),
+            self.game("BBBE01", 0, [("cpu.alpha", "0x0", 1), ("odd.thing", "0x0", 1)]),
+        ]
         report = compat.build_report(games, {"when": "today", "seconds": 60, "machine": "test"}, self.inventory)
         path = compat.write_report(report, self.folder.name, self.inventory)
         text = path.read_text()
@@ -186,7 +220,7 @@ class Pictures(unittest.TestCase):
         pixels = bytearray(bytes(colour) * width * height)
         if half:
             for y in range(height):
-                pixels[y * width * 3:(y * width + width // 2) * 3] = bytes(half) * (width // 2)
+                pixels[y * width * 3 : (y * width + width // 2) * 3] = bytes(half) * (width // 2)
         path = Path(folder) / name
         path.write_bytes(b"P6\n%d %d\n255\n" % (width, height) + bytes(pixels))
         return compat.read_ppm(path)
@@ -205,7 +239,7 @@ class Pictures(unittest.TestCase):
             data = png.read_bytes()
             self.assertTrue(data.startswith(b"\x89PNG\r\n\x1a\n"))
             size = int.from_bytes(data[33:37], "big")
-            self.assertEqual(len(zlib.decompress(data[41:41 + size])), height * (1 + width * 3))
+            self.assertEqual(len(zlib.decompress(data[41 : 41 + size])), height * (1 + width * 3))
 
 
 class Safety(unittest.TestCase):
@@ -229,7 +263,9 @@ class Safety(unittest.TestCase):
         own = processes.start([sys.executable, "-c", "import time; time.sleep(30)"])
         sent = []
         real_kill = os.kill
-        with mock.patch.object(compat.os, "kill", side_effect=lambda pid, number: (sent.append(pid), real_kill(pid, number))):
+        with mock.patch.object(
+            compat.os, "kill", side_effect=lambda pid, number: (sent.append(pid), real_kill(pid, number))
+        ):
             processes.stop_all()
             stranger = mock.Mock(pid=own.pid + 1)
             with self.assertRaises(ValueError):
@@ -252,7 +288,9 @@ class Safety(unittest.TestCase):
             again = compat.fresh_saves(real, run, console=Path(folder) / "console")  # The next run starts over.
             self.assertEqual((again / "shared2/sys/SYSCONF").read_bytes(), b"settings")
             self.assertFalse((again / "new.dat").exists())
-            self.assertEqual(sorted(p.name for p in compat.fresh_saves(None, run, console=Path(folder) / "console").iterdir()), [])
+            self.assertEqual(
+                sorted(p.name for p in compat.fresh_saves(None, run, console=Path(folder) / "console").iterdir()), []
+            )
             with self.assertRaises(SystemExit):  # A run folder inside the real saves.
                 compat.fresh_saves(real, real / "x", console=Path(folder) / "console")
 
@@ -265,11 +303,17 @@ class Safety(unittest.TestCase):
             self.assertEqual(env["WII_RECOMP_REMOTES"], "simulated")
             self.assertEqual(env["EXTRA"], "1")
             self.assertNotIn("WII_RECOMP_TITLE_DATA", env)
-            self.assertTrue(compat.environment(folder, Path(folder) / "saves", (), True, base={})["WII_RECOMP_TITLE_DATA"].startswith(folder))
+            self.assertTrue(
+                compat.environment(folder, Path(folder) / "saves", (), True, base={})[
+                    "WII_RECOMP_TITLE_DATA"
+                ].startswith(folder)
+            )
             with self.assertRaises(SystemExit):
                 compat.environment(folder, compat.CONSOLE_BUILD / "saves", base={})
             with self.assertRaises(SystemExit):
-                compat.environment(folder, Path(folder) / "saves", [f"WII_RECOMP_SAVES={compat.CONSOLE_BUILD / 'saves'}"], base={})
+                compat.environment(
+                    folder, Path(folder) / "saves", [f"WII_RECOMP_SAVES={compat.CONSOLE_BUILD / 'saves'}"], base={}
+                )
 
     def test_out_folder_stays_outside_the_repository(self):
         with self.assertRaises(SystemExit):
@@ -302,11 +346,15 @@ class Planning(unittest.TestCase):
     def test_all_means_every_image(self):
         entries = self.plan(["all"])
         self.assertEqual([(e["id"], e["build"]) for e in entries], [("AAAE01", False), ("BBBE01", False)])
-        self.assertEqual([e["build"] for e in self.plan(["all"], rebuild=True)], [False, True])  # AAAE01 has nothing to build from.
+        self.assertEqual(
+            [e["build"] for e in self.plan(["all"], rebuild=True)], [False, True]
+        )  # AAAE01 has nothing to build from.
 
     def test_ids_folders_and_duplicates(self):
         entries = self.plan(["CCCE01", str(self.disc), "AAAE01", str(self.games / "AAAE01.wrd")])
-        self.assertEqual([(e["id"], e["build"]) for e in entries], [("CCCE01", True), ("DDDE01", True), ("AAAE01", False)])
+        self.assertEqual(
+            [(e["id"], e["build"]) for e in entries], [("CCCE01", True), ("DDDE01", True), ("AAAE01", False)]
+        )
         with self.assertRaises(SystemExit):
             self.plan(["ZZZE01"])
         with self.assertRaises(SystemExit):
@@ -316,9 +364,13 @@ class Planning(unittest.TestCase):
         out = Path(tempfile.gettempdir()) / "compat-dry-run-test"
         arguments = ["compat_run.py", "all", "--dry-run", "--out", str(out)]
         printed = io.StringIO()
-        with mock.patch.object(compat, "GAMES", self.games), mock.patch.object(compat, "ROOT", Path(self.folder.name)), \
-                mock.patch.object(sys, "argv", arguments), mock.patch.object(compat.subprocess, "Popen", side_effect=AssertionError), \
-                contextlib.redirect_stdout(printed):
+        with (
+            mock.patch.object(compat, "GAMES", self.games),
+            mock.patch.object(compat, "ROOT", Path(self.folder.name)),
+            mock.patch.object(sys, "argv", arguments),
+            mock.patch.object(compat.subprocess, "Popen", side_effect=AssertionError),
+            contextlib.redirect_stdout(printed),
+        ):
             compat.main()
         text = printed.getvalue()
         self.assertIn("would play 2 game(s)", text)

@@ -19,6 +19,7 @@ Wii Points, players, rating and controllers. Download links in WiiMart's list ar
 kept: nothing here can be downloaded. Each title's picture is fetched once, here, from
 Nintendo's content server, which still has them; the console's server never goes online.
 """
+
 import argparse
 import html
 import json
@@ -32,15 +33,29 @@ from concurrent.futures import ThreadPoolExecutor
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../.."))
 TARGET = os.path.join(ROOT, "wii", "shop")
 THUMBNAILS = "http://ccs.cdn.shop.wii.com/ccs/download/{title}/{content}"
-KEPT = ["id", "title1", "title2", "console", "publisher", "genre", "date", "points", "players", "rating",
-        "ratingdetails", "thumbnail"]
+KEPT = [
+    "id",
+    "title1",
+    "title2",
+    "console",
+    "publisher",
+    "genre",
+    "date",
+    "points",
+    "players",
+    "rating",
+    "ratingdetails",
+    "thumbnail",
+]
 
 
 def controllers_text(markup):
     """The controllers a title takes, from the catalogue's markup: picture names and lines."""
-    pictures = re.findall(r'banner/(B_08_[A-Za-z0-9_]+\.gif)', markup or "")
-    lines = [html.unescape(re.sub(r"<[^>]+>", "", line)).strip()
-             for line in re.findall(r'class="contentsBlackS">(.*?)</div>', markup or "", re.S)]
+    pictures = re.findall(r"banner/(B_08_[A-Za-z0-9_]+\.gif)", markup or "")
+    lines = [
+        html.unescape(re.sub(r"<[^>]+>", "", line)).strip()
+        for line in re.findall(r'class="contentsBlackS">(.*?)</div>', markup or "", re.S)
+    ]
     return {"pictures": pictures, "lines": [line for line in lines if line]}
 
 
@@ -72,7 +87,9 @@ def fetch_thumbnail(title):
     if os.path.isfile(path) or not re.fullmatch(r"[0-9A-Fa-f]{8}", title["thumbnail"] or ""):
         return True
     try:
-        with urllib.request.urlopen(THUMBNAILS.format(title=title["id"], content=title["thumbnail"]), timeout=30) as reply:
+        with urllib.request.urlopen(
+            THUMBNAILS.format(title=title["id"], content=title["thumbnail"]), timeout=30
+        ) as reply:
             data = reply.read()
     except OSError:
         return False

@@ -1,5 +1,6 @@
 """Plays like a person who reads the screen, for finding out where a game goes. Prints
 what it reads and does, and checks nothing. EXPLORE_SECONDS sets how long (900)."""
+
 import os
 import time
 

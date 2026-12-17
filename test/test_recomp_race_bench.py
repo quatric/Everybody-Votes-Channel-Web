@@ -1,4 +1,5 @@
 """race_bench.py's reading of a console log, with a made-up log."""
+
 import sys
 import unittest
 from pathlib import Path
@@ -11,8 +12,10 @@ MENUS = "second 1: 60 draws, 60 copies, 60 to screen, 120 draw done, 3 new shade
 
 
 def race_second(number, shown, drains=0, waits=0, shaders=0):
-    return (f"second {number}: {shown * 15000} draws, {shown * 17} copies, {shown} to screen, {shown * 2} draw done, {shaders} new shaders, "
-            f"slowest 0.0 ms, worst frame 20.0 ms, passes {shown * 19}, new pipelines {shaders}, drains {drains}, waited reads {waits}\n")
+    return (
+        f"second {number}: {shown * 15000} draws, {shown * 17} copies, {shown} to screen, {shown * 2} draw done, {shaders} new shaders, "
+        f"slowest 0.0 ms, worst frame 20.0 ms, passes {shown * 19}, new pipelines {shaders}, drains {drains}, waited reads {waits}\n"
+    )
 
 
 class Summary(unittest.TestCase):

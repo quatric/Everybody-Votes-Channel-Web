@@ -17,6 +17,7 @@ run by the interpreter. The run's log, pictures and any timeline or recording st
 Measure on a quiet machine: screen unlocked, nothing building. Recording a scene changes
 how copies are read back for the rest of the run, so a run with --record isn't a timing.
 """
+
 import argparse
 import json
 import os
@@ -30,8 +31,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 EVEN = (15.5, 17.9)  # Milliseconds: a frame on time at 60.
 
-SECOND = re.compile(r"^second \d+: (\d+) draws, \d+ copies, (\d+) to screen.*?(\d+) new shaders.*?new pipelines (\d+)"
-                    r"(?:, drains (\d+), waited reads (\d+))?", re.M)
+SECOND = re.compile(
+    r"^second \d+: (\d+) draws, \d+ copies, (\d+) to screen.*?(\d+) new shaders.*?new pipelines (\d+)"
+    r"(?:, drains (\d+), waited reads (\d+))?",
+    re.M,
+)
 FRAME = re.compile(r"^frame (\d+(?:\.\d+)?)$", re.M)
 NOT_SHOWN = re.compile(r"^window: (\d+) pictures not shown", re.M)
 INTERPRETING = re.compile(r"^interpreting ", re.M)
@@ -58,7 +62,9 @@ def summarize(log, offset=0):
         "frame_ms_median": round(statistics.median(frames), 2) if frames else 0,
         "frame_ms_95": round(percentile(frames, 0.95), 2),
         "frame_ms_99": round(percentile(frames, 0.99), 2),
-        "even_share": round(sum(1 for value in frames if EVEN[0] <= value <= EVEN[1]) / len(frames), 3) if frames else 0,
+        "even_share": round(sum(1 for value in frames if EVEN[0] <= value <= EVEN[1]) / len(frames), 3)
+        if frames
+        else 0,
         "new_shaders": sum(s[2] for s in seconds),
         "new_pipelines": sum(s[3] for s in seconds),
         "drains": sum(s[4] for s in seconds),
@@ -95,10 +101,27 @@ def main():
     out = os.path.abspath(options.out)
     if out == ROOT or out.startswith(ROOT + os.sep):
         sys.exit("race_bench: --out must be outside the repository: the run holds game data")
-    environment = dict(os.environ, RACE_SECONDS=str(options.seconds), RACE_TIMELINE=str(options.timeline),
-                       RACE_RECORD=str(options.record))
-    command = [sys.executable, os.path.join(HERE, "autoplay/autoplay.py"), "race", "--disc", options.game, "--game", "RMCE01",
-               "--build", options.console, "--keep", out, "--env", "WII_RECOMP_FRAME_LOG=1"]
+    environment = dict(
+        os.environ,
+        RACE_SECONDS=str(options.seconds),
+        RACE_TIMELINE=str(options.timeline),
+        RACE_RECORD=str(options.record),
+    )
+    command = [
+        sys.executable,
+        os.path.join(HERE, "autoplay/autoplay.py"),
+        "race",
+        "--disc",
+        options.game,
+        "--game",
+        "RMCE01",
+        "--build",
+        options.console,
+        "--keep",
+        out,
+        "--env",
+        "WII_RECOMP_FRAME_LOG=1",
+    ]
     for pair in options.env:
         command += ["--env", pair]
     played = subprocess.run(command, env=environment)

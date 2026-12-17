@@ -4,6 +4,7 @@ sessions name with SAVES = "after-setup".
 
     python3 recomp/tools/autoplay/autoplay.py firstrun --console <console folder>
 """
+
 import os
 import shutil
 

@@ -4,6 +4,7 @@ DISC=<image on the console's shelf> puts that disc in first, through the control
 
     ROUNDS=20 python3 recomp/tools/autoplay/autoplay.py roundtrip --console <console folder>
 """
+
 import os
 
 from menu import Menu

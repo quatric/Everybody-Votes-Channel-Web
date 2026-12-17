@@ -1,4 +1,5 @@
 """Rare settings of the graphics chip, each checked by the pixels it makes or the gap it names."""
+
 import shutil
 import struct
 import subprocess
@@ -8,8 +9,27 @@ from pathlib import Path
 
 from PIL import Image
 
-from test_recomp_replay import BLUE, QUADS, SCALE, base_state, bp_command, draw, float_bits, replay, show_frame, write_dff
-from test_recomp_replay_features import IMAGE_ADDRESS, flat_quad, quad, solid_image, textured_quad, textured_state, xf_command
+from test_recomp_replay import (
+    BLUE,
+    QUADS,
+    SCALE,
+    base_state,
+    bp_command,
+    draw,
+    float_bits,
+    replay,
+    show_frame,
+    write_dff,
+)
+from test_recomp_replay_features import (
+    IMAGE_ADDRESS,
+    flat_quad,
+    quad,
+    solid_image,
+    textured_quad,
+    textured_state,
+    xf_command,
+)
 
 HERE = Path(__file__).parent
 RUNTIME = HERE.parent / "recomp/runtime"
@@ -38,7 +58,9 @@ class Scene(unittest.TestCase):
     def assert_pixel(self, picture, x, y, wanted, tolerance=1):
         found = picture.getpixel((x * SCALE, y * SCALE))
         for channel in range(3):
-            self.assertLessEqual(abs(found[channel] - wanted[channel]), tolerance, f"at {x},{y}: {found} not {wanted}\n{self.log}")
+            self.assertLessEqual(
+                abs(found[channel] - wanted[channel]), tolerance, f"at {x},{y}: {found} not {wanted}\n{self.log}"
+            )
 
 
 class ColorChannels(Scene):
@@ -60,11 +82,14 @@ class ColorChannels(Scene):
 
 class ByteDequantize(Scene):
     """Positions as 16-bit whole numbers with one bit of fraction, at 200 to 400."""
+
     def scene(self, dequantize):
         state = base_state()
         state[1][0x70] = 1 | (3 << 1) | (1 << 4) | (1 << 13) | (5 << 14) | (dequantize << 30)
         corners = [(200, 200), (400, 200), (400, 400), (200, 400)]
-        return self.picture(state, draw(QUADS, [struct.pack(">hhh", x, y, 0) + bytes(RED) + b"\xff" for x, y in corners]))
+        return self.picture(
+            state, draw(QUADS, [struct.pack(">hhh", x, y, 0) + bytes(RED) + b"\xff" for x, y in corners])
+        )
 
     def test_set_scales_by_the_shift(self):
         picture = self.scene(1)
@@ -79,12 +104,17 @@ class ByteDequantize(Scene):
 
 class EarlyDepth(Scene):
     """A quad whose alpha test fails everywhere, then one behind it."""
+
     def scene(self, pixel_format):
         state = base_state()
         state[0][0x40] = LESS_AND_WRITE
         state[0][0x43] = pixel_format
-        failing = bp_command(0xf3, (4 << 16) | (7 << 19) | 100) + quad(RED, alpha=0)  # Passes only above 100.
-        behind = bp_command(0xf3, (7 << 16) | (7 << 19)) + xf_command(0x101c, float_bits(HALF)) + xf_command(0x101f, float_bits(0xffffff))
+        failing = bp_command(0xF3, (4 << 16) | (7 << 19) | 100) + quad(RED, alpha=0)  # Passes only above 100.
+        behind = (
+            bp_command(0xF3, (7 << 16) | (7 << 19))
+            + xf_command(0x101C, float_bits(HALF))
+            + xf_command(0x101F, float_bits(0xFFFFFF))
+        )
         return self.picture(state, failing + behind + quad(GREEN, 150, 150, 350, 350))
 
     def test_late_depth_leaves_nothing_where_alpha_fails(self):
@@ -100,8 +130,8 @@ class EarlyDepth(Scene):
         state = textured_state()
         state[0][0x40] = LESS_AND_WRITE
         state[0][0x43] = pixel_format
-        state[0][0xf5] = 2 << 2  # Depth replaced by the texture's, as one byte.
-        nearer = bp_command(0xf5, 0) + xf_command(0x101c, float_bits(HALF)) + xf_command(0x101f, float_bits(HALF))
+        state[0][0xF5] = 2 << 2  # Depth replaced by the texture's, as one byte.
+        nearer = bp_command(0xF5, 0) + xf_command(0x101C, float_bits(HALF)) + xf_command(0x101F, float_bits(HALF))
         commands = textured_quad() + nearer + flat_quad(GREEN, 150, 150, 350, 350)
         return self.picture(state, commands, [(0, IMAGE_ADDRESS, solid_image((0, 0, 0)))])
 
@@ -115,10 +145,21 @@ class EarlyDepth(Scene):
 
 class NamedGaps(Scene):
     def test_settings_we_dont_follow_are_named(self):
-        settings = (bp_command(0x00, (1 << 4) | (1 << 9)) + bp_command(0x43, 2) + bp_command(0x43, 4) + bp_command(0x63, 0x8001)
-                    + bp_command(0x43, 0) + bp_command(0x00, 1 << 4))
+        settings = (
+            bp_command(0x00, (1 << 4) | (1 << 9))
+            + bp_command(0x43, 2)
+            + bp_command(0x43, 4)
+            + bp_command(0x63, 0x8001)
+            + bp_command(0x43, 0)
+            + bp_command(0x00, 1 << 4)
+        )
         self.picture(base_state(), settings + quad(RED))
-        for name in ["pixel.multisample_and_aa_modes", "pixel.z16_precision_formats", "pixel.efb_y8_u8_v8_yuv420", "gx.0x60_0x63_texture_preload"]:
+        for name in [
+            "pixel.multisample_and_aa_modes",
+            "pixel.z16_precision_formats",
+            "pixel.efb_y8_u8_v8_yuv420",
+            "gx.0x60_0x63_texture_preload",
+        ]:
             self.assertIn(f"gap: {name} ", self.log)
 
     def test_defaults_name_nothing(self):
@@ -131,8 +172,23 @@ class CommandStream(unittest.TestCase):
     def test_metrics_largest_draw_and_distance(self):
         with tempfile.TemporaryDirectory() as folder:
             program = Path(folder) / "program"
-            subprocess.run(["clang", str(HERE / "c/test_fifo_rare.c"), "-w", "-O1", "-fwrapv", f"-I{RUNTIME}", f"-I{HERE}", "-lm", "-o", str(program)],
-                           check=True, capture_output=True, text=True)
+            subprocess.run(
+                [
+                    "clang",
+                    str(HERE / "c/test_fifo_rare.c"),
+                    "-w",
+                    "-O1",
+                    "-fwrapv",
+                    f"-I{RUNTIME}",
+                    f"-I{HERE}",
+                    "-lm",
+                    "-o",
+                    str(program),
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
             result = subprocess.run([str(program)], capture_output=True, text=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertTrue(result.stdout.endswith("ok\n"), result.stdout)

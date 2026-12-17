@@ -1,4 +1,5 @@
 """Run-time-loaded modules: reading a made-up RSO and REL, preparing their code, and the C they become."""
+
 import io
 import struct
 import sys
@@ -16,7 +17,7 @@ import modules
 from decode import Program
 from functions import add_starts
 
-LIS_R3, ADDI_R3, BL, BLR, NOP = 0x3c600000, 0x38630000, 0x48000001, 0x4e800020, 0x60000000
+LIS_R3, ADDI_R3, BL, BLR, NOP = 0x3C600000, 0x38630000, 0x48000001, 0x4E800020, 0x60000000
 CODE_AT, CODE_WORDS = 0x100, 6
 
 
@@ -26,8 +27,8 @@ def made_up_rso():
     code = [BL, BL, LIS_R3, ADDI_R3, BLR, BLR]  # Function at 0 ends at 0x10; function at 0x14.
     data = bytearray(0x400)
     struct.pack_into(f">{CODE_WORDS}I", data, CODE_AT, *code)
-    struct.pack_into(">I", data, 0x8, 3)        # Sections.
-    struct.pack_into(">I", data, 0xc, 0x58)     # Section table.
+    struct.pack_into(">I", data, 0x8, 3)  # Sections.
+    struct.pack_into(">I", data, 0xC, 0x58)  # Section table.
     sections = [(0, 0), (CODE_AT, CODE_WORDS * 4), (0x200, 0x20)]
     for number, (offset, size) in enumerate(sections):
         struct.pack_into(">II", data, 0x58 + number * 8, offset, size)
@@ -37,13 +38,15 @@ def made_up_rso():
             struct.pack_into(">III", data, at + index * 12, offset, symbol << 8 | kind, addend)
         return at, len(entries) * 12
 
-    internal = table(0x280, [(CODE_AT, 1, modules.REL24, 0x14), (CODE_AT + 10, 2, modules.HA, 0x10),
-                             (CODE_AT + 14, 2, modules.LO, 0x10)])
-    external = table(0x2c0, [(CODE_AT + 4, 0, modules.REL24, 0)])
+    internal = table(
+        0x280,
+        [(CODE_AT, 1, modules.REL24, 0x14), (CODE_AT + 10, 2, modules.HA, 0x10), (CODE_AT + 14, 2, modules.LO, 0x10)],
+    )
+    external = table(0x2C0, [(CODE_AT + 4, 0, modules.REL24, 0)])
     struct.pack_into(">IIII", data, 0x300, 0, 0x14, 1, 0)  # Export: the second function.
     data[0x310:0x318] = b"second\0\0"
     struct.pack_into(">I", data, 0x320, 0)  # Import 0's name.
-    data[0x330:0x33a] = b"imported\0\0"
+    data[0x330:0x33A] = b"imported\0\0"
     struct.pack_into(">10I", data, 0x30, *internal, *external, 0x300, 16, 0x310, 0x320, 12, 0x330)
     return bytes(data)
 
@@ -51,7 +54,7 @@ def made_up_rso():
 class Modules(unittest.TestCase):
     def setUp(self):
         self.module = modules.parse_rso("test", made_up_rso())
-        self.prepared = modules.prepare(self.module, 0xc0000000, 0xc1000000)
+        self.prepared = modules.prepare(self.module, 0xC0000000, 0xC1000000)
 
     def test_reads_tables(self):
         self.assertEqual(self.module.imports, ["imported"])
@@ -61,29 +64,35 @@ class Modules(unittest.TestCase):
     def test_branches_reach_their_targets(self):
         code = self.prepared.code
         first, second = struct.unpack_from(">II", code, 0)
-        self.assertEqual((0xc0000000 + (first & 0x3fffffc)) & 0xffffffff, 0xc0000014)
-        self.assertEqual(0xc0000004 + (second & 0x3fffffc), 0xc1000000)  # The import's stand-in.
-        self.assertIn(0xc0000014, self.prepared.starts)
+        self.assertEqual((0xC0000000 + (first & 0x3FFFFFC)) & 0xFFFFFFFF, 0xC0000014)
+        self.assertEqual(0xC0000004 + (second & 0x3FFFFFC), 0xC1000000)  # The import's stand-in.
+        self.assertIn(0xC0000014, self.prepared.starts)
         self.assertEqual(self.prepared.import_sites, {0: ("branch", 4)})
         self.assertEqual(self.prepared.relocated_words, {0, 4, 8, 12})
 
     def test_import_out_of_reach_stops(self):
         with self.assertRaises(SystemExit):
-            modules.prepare(self.module, 0xc0000000, 0xb0000000)
+            modules.prepare(self.module, 0xC0000000, 0xB0000000)
 
     def test_generated_c(self):
         prepared = self.prepared
         header = bytearray(0x100)
         struct.pack_into(">I", header, 0, 0x100)
-        struct.pack_into(">I", header, 0x48, 0xc0000000)
+        struct.pack_into(">I", header, 0x48, 0xC0000000)
         struct.pack_into(">I", header, 0x90, len(prepared.code))
         program = Program(bytes(header) + prepared.code)
         functions = {}
-        add_starts(program, functions, {0xc0000000, 0xc0000014})
-        emit.MODULE = {"prefix": "m0", "base": 0xc0000000, "size": len(prepared.code), "imports": 0xc1000000,
-                       "import_count": 1, "fields": prepared.fields}
+        add_starts(program, functions, {0xC0000000, 0xC0000014})
+        emit.MODULE = {
+            "prefix": "m0",
+            "base": 0xC0000000,
+            "size": len(prepared.code),
+            "imports": 0xC1000000,
+            "import_count": 1,
+            "fields": prepared.fields,
+        }
         try:
-            text, _, unknown = emit.emit_function(program, 0xc0000000, functions[0xc0000000], set(functions))
+            text, _, unknown = emit.emit_function(program, 0xC0000000, functions[0xC0000000], set(functions))
         finally:
             emit.MODULE = None
         self.assertFalse(unknown)
@@ -103,68 +112,99 @@ def made_up_rel():
     function. A prolog is the first function."""
     code = [BL, LIS_R3, ADDI_R3, LIS_R3, ADDI_R3, BLR, BLR]  # Functions at 0 and 0x18.
     data = bytearray(0x400)
-    struct.pack_into(">IIIIIIII", data, 0, 5, 0, 0, 4, 0x4c, 0, 0, 3)  # Number, links, sections, table, name, version.
-    struct.pack_into(">IIII", data, 0x20, 0x40, 0x300, 0x2e0, 16)       # Bss, relocations, imports.
+    struct.pack_into(">IIIIIIII", data, 0, 5, 0, 0, 4, 0x4C, 0, 0, 3)  # Number, links, sections, table, name, version.
+    struct.pack_into(">IIII", data, 0x20, 0x40, 0x300, 0x2E0, 16)  # Bss, relocations, imports.
     data[0x30:0x34] = bytes([1, 1, 1, 0])
-    struct.pack_into(">III", data, 0x34, 0, 0x14, 0x14)               # Prolog, epilog, unresolved.
+    struct.pack_into(">III", data, 0x34, 0, 0x14, 0x14)  # Prolog, epilog, unresolved.
     struct.pack_into(">III", data, 0x40, 32, 32, 0x300)
     for number, (offset, size) in enumerate([(0, 0), (REL_CODE_AT | 1, len(code) * 4), (0x200, 0x20), (0, 0x40)]):
-        struct.pack_into(">II", data, 0x4c + number * 8, offset, size)
+        struct.pack_into(">II", data, 0x4C + number * 8, offset, size)
     struct.pack_into(f">{len(code)}I", data, REL_CODE_AT, *code)
-    struct.pack_into(">IIII", data, 0x2e0, 5, 0x300, 0, 0x340)  # Its own relocations, then the program's.
+    struct.pack_into(">IIII", data, 0x2E0, 5, 0x300, 0, 0x340)  # Its own relocations, then the program's.
 
     def relocations(at, entries):
         for index, (step, kind, section, addend) in enumerate(entries):
             struct.pack_into(">HBBI", data, at + index * 8, step, kind, section, addend)
 
-    relocations(0x300, [(0, modules.REL_SECTION, 1, 0), (6, modules.HA, 2, 0x10), (4, modules.LO, 2, 0x10),
-                        (0, modules.REL_SECTION, 2, 0), (4, modules.ADDR32, 1, 0x18), (0, modules.REL_END, 0, 0)])
-    relocations(0x340, [(0, modules.REL_SECTION, 1, 0), (0, modules.REL24, 0, PROGRAM_FUNCTION),
-                        (14, modules.HA, 0, PROGRAM_DATA), (4, modules.LO, 0, PROGRAM_DATA), (0, modules.REL_END, 0, 0)])
+    relocations(
+        0x300,
+        [
+            (0, modules.REL_SECTION, 1, 0),
+            (6, modules.HA, 2, 0x10),
+            (4, modules.LO, 2, 0x10),
+            (0, modules.REL_SECTION, 2, 0),
+            (4, modules.ADDR32, 1, 0x18),
+            (0, modules.REL_END, 0, 0),
+        ],
+    )
+    relocations(
+        0x340,
+        [
+            (0, modules.REL_SECTION, 1, 0),
+            (0, modules.REL24, 0, PROGRAM_FUNCTION),
+            (14, modules.HA, 0, PROGRAM_DATA),
+            (4, modules.LO, 0, PROGRAM_DATA),
+            (0, modules.REL_END, 0, 0),
+        ],
+    )
     return bytes(data)
 
 
 class RelModules(unittest.TestCase):
     def setUp(self):
         self.module = modules.parse_module("rel", made_up_rel())
-        self.prepared = modules.prepare(self.module, 0xc0000000, 0xc1000000)
+        self.prepared = modules.prepare(self.module, 0xC0000000, 0xC1000000)
 
     def test_reads_lists(self):
         module = self.module
         self.assertEqual((module.kind, module.module_id, module.code_section(), module.bss_bytes), ("rel", 5, 1, 0x40))
         self.assertIsNone(modules.parse_rso("rel", made_up_rel()))
-        self.assertEqual([(r.offset, r.kind, r.symbol) for r in module.internal],
-                         [(REL_CODE_AT + 6, modules.HA, 2), (REL_CODE_AT + 10, modules.LO, 2), (0x204, modules.ADDR32, 1)])
-        self.assertEqual([(r.offset, r.kind, r.addend) for r in module.fixed],
-                         [(REL_CODE_AT, modules.REL24, PROGRAM_FUNCTION), (REL_CODE_AT + 14, modules.HA, PROGRAM_DATA),
-                          (REL_CODE_AT + 18, modules.LO, PROGRAM_DATA)])
+        self.assertEqual(
+            [(r.offset, r.kind, r.symbol) for r in module.internal],
+            [(REL_CODE_AT + 6, modules.HA, 2), (REL_CODE_AT + 10, modules.LO, 2), (0x204, modules.ADDR32, 1)],
+        )
+        self.assertEqual(
+            [(r.offset, r.kind, r.addend) for r in module.fixed],
+            [
+                (REL_CODE_AT, modules.REL24, PROGRAM_FUNCTION),
+                (REL_CODE_AT + 14, modules.HA, PROGRAM_DATA),
+                (REL_CODE_AT + 18, modules.LO, PROGRAM_DATA),
+            ],
+        )
         self.assertEqual(module.exports, [("_prolog", 1, 0), ("_epilog", 1, 0x14), ("_unresolved", 1, 0x14)])
 
     def test_program_addresses_are_settled_now(self):
         prepared = self.prepared
         words = struct.unpack_from(">7I", prepared.code)
-        self.assertEqual(words[3] & 0xffff, 0x8045)  # The high half, rounded for the signed low half.
-        self.assertEqual(words[4] & 0xffff, 0x1234)
-        self.assertEqual(0xc0000000 + (words[0] & 0x3fffffc), 0xc1000000)  # The program call's stand-in.
+        self.assertEqual(words[3] & 0xFFFF, 0x8045)  # The high half, rounded for the signed low half.
+        self.assertEqual(words[4] & 0xFFFF, 0x1234)
+        self.assertEqual(0xC0000000 + (words[0] & 0x3FFFFFC), 0xC1000000)  # The program call's stand-in.
         self.assertEqual(prepared.fixed_calls, {0: PROGRAM_FUNCTION})
         self.assertEqual(prepared.import_sites, {0: ("fixed", 0, PROGRAM_FUNCTION)})
         self.assertEqual(prepared.relocated_words, {0, 4, 8, 12, 16})
-        self.assertIn(0xc0000018, prepared.starts)  # From the pointer in its data.
+        self.assertIn(0xC0000018, prepared.starts)  # From the pointer in its data.
 
     def test_generated_c_calls_the_program_directly(self):
         prepared = self.prepared
         header = bytearray(0x100)
         struct.pack_into(">I", header, 0, 0x100)
-        struct.pack_into(">I", header, 0x48, 0xc0000000)
+        struct.pack_into(">I", header, 0x48, 0xC0000000)
         struct.pack_into(">I", header, 0x90, len(prepared.code))
         program = Program(bytes(header) + prepared.code)
         functions = {}
-        add_starts(program, functions, {0xc0000000})
-        emit.MODULE = {"prefix": "m1", "base": 0xc0000000, "size": len(prepared.code), "imports": 0xc1000000,
-                       "import_count": 1, "fields": prepared.fields, "fixed": {0xc1000000: PROGRAM_FUNCTION},
-                       "program": {PROGRAM_FUNCTION}}
+        add_starts(program, functions, {0xC0000000})
+        emit.MODULE = {
+            "prefix": "m1",
+            "base": 0xC0000000,
+            "size": len(prepared.code),
+            "imports": 0xC1000000,
+            "import_count": 1,
+            "fields": prepared.fields,
+            "fixed": {0xC1000000: PROGRAM_FUNCTION},
+            "program": {PROGRAM_FUNCTION},
+        }
         try:
-            text, _, unknown = emit.emit_function(program, 0xc0000000, functions[0xc0000000], set(functions))
+            text, _, unknown = emit.emit_function(program, 0xC0000000, functions[0xC0000000], set(functions))
         finally:
             emit.MODULE = None
         self.assertFalse(unknown)
@@ -174,10 +214,10 @@ class RelModules(unittest.TestCase):
 
     def test_links_to_other_modules_are_read_where_the_linker_put_them(self):
         data = bytearray(made_up_rel())
-        struct.pack_into(">I", data, 0x2e8, 9)  # The program's list now points into module 9.
+        struct.pack_into(">I", data, 0x2E8, 9)  # The program's list now points into module 9.
         module = modules.parse_module("rel", bytes(data))
         self.assertTrue(module.external)
-        prepared = modules.prepare(module, 0xc0000000, 0xc1000000)
+        prepared = modules.prepare(module, 0xC0000000, 0xC1000000)
         # The call at 0 into module 9 gets a stand-in whose target is read from the linked
         # branch as it runs; the address halves at 0xc and 0x10, from the immediate the
         # linker wrote. All three are left out of the identity check.
@@ -190,16 +230,16 @@ class RelModules(unittest.TestCase):
         # Module 9's call into module 5's code, at 0x18: a function there even though
         # nothing inside module 5 leads to it. Its address halves point at data, not code.
         data = bytearray(made_up_rel())
-        struct.pack_into(">I", data, 0, 9)                                     # Module 9,
-        struct.pack_into(">II", data, 0x2e0, 9, 0x300)                         # with its own list,
-        struct.pack_into(">I", data, 0x2e8, 5)                                 # and its other one into module 5.
+        struct.pack_into(">I", data, 0, 9)  # Module 9,
+        struct.pack_into(">II", data, 0x2E0, 9, 0x300)  # with its own list,
+        struct.pack_into(">I", data, 0x2E8, 5)  # and its other one into module 5.
         struct.pack_into(">HBBI", data, 0x348, 0, modules.REL24, 1, 0x18)
         found = [("five.rel", self.module), ("nine.rel", modules.parse_module("rel", bytes(data)))]
         self.assertEqual(emit.links_between(found), {5: {0x18}})
 
     def test_yaz0(self):
         # "abc" as literals, then a copy of 6 from 3 back: "abcabcabc".
-        packed = b"Yaz0" + struct.pack(">I", 9) + bytes(8) + bytes([0xe0]) + b"abc" + bytes([0x40, 0x02])
+        packed = b"Yaz0" + struct.pack(">I", 9) + bytes(8) + bytes([0xE0]) + b"abc" + bytes([0x40, 0x02])
         self.assertEqual(modules.yaz0_decompress(packed), b"abcabcabc")
         self.assertEqual(modules.decompress(b"plain"), b"plain")
 
@@ -214,8 +254,11 @@ class ModulePlacement(unittest.TestCase):
             placed.append((number, base, imports))
             return f"m{number}"
 
-        with tempfile.TemporaryDirectory() as out, mock.patch.object(emit, "emit_module", emit_module), \
-                redirect_stdout(io.StringIO()) as said:
+        with (
+            tempfile.TemporaryDirectory() as out,
+            mock.patch.object(emit, "emit_module", emit_module),
+            redirect_stdout(io.StringIO()) as said,
+        ):
             count = emit.write_modules(found, Path(out), {}, set())
             written = (Path(out) / "modules.c").read_text()
         return count, placed, written, said.getvalue()
@@ -237,11 +280,13 @@ class ModulePlacement(unittest.TestCase):
         # Code in two sections: there's no telling which the branches are in. The build
         # goes on, and the next module still gets a place of its own.
         data = bytearray(made_up_rel())
-        struct.pack_into(">I", data, 0x4c + 2 * 8, 0x200 | 1)  # Section 2 executable too.
+        struct.pack_into(">I", data, 0x4C + 2 * 8, 0x200 | 1)  # Section 2 executable too.
         unplaceable = modules.parse_module("rel", bytes(data))
         with self.assertRaises(modules.Unsupported):
             unplaceable.code_section()
-        count, placed, written, said = self.place([("two.rel", unplaceable), ("one.rel", modules.parse_module("rel", made_up_rel()))])
+        count, placed, written, said = self.place(
+            [("two.rel", unplaceable), ("one.rel", modules.parse_module("rel", made_up_rel()))]
+        )
         self.assertEqual(count, 1)
         self.assertEqual([number for number, _, _ in placed], [1])
         self.assertGreater(placed[0][1], emit.MODULE_BASE)
@@ -269,7 +314,7 @@ def lh_stream(size, lengths, distances, bits):
 # The root's two children are both leaves (0x100 for a 0 bit, 0x80 for a 1), at entries 2 and 3.
 LITERALS_A_B = [0x180, ord("a"), ord("b"), 0, 0]
 A_OR_COPY_OF_3 = [0x180, ord("a"), 0x100, 0, 0]  # A symbol of 0x100 or more copies (low byte + 3) bytes.
-DISTANCE_ONE = [0x18, 0, 0, 0]                    # Width 0 either way: one back.
+DISTANCE_ONE = [0x18, 0, 0, 0]  # Width 0 either way: one back.
 
 
 class LhCompression(unittest.TestCase):
@@ -286,10 +331,14 @@ class LhCompression(unittest.TestCase):
 
     def test_what_isnt_one_is_refused(self):
         good = lh_stream(4, LITERALS_A_B, DISTANCE_ONE, bytes([0b01100000]))
-        self.assertIsNone(modules.lh_decompress(b"\x10" + good[1:]))                        # Another type.
-        self.assertIsNone(modules.lh_decompress(good[:8]))                                  # Too short.
-        self.assertIsNone(modules.lh_decompress(b"\x40\0\0\0" + struct.pack("<I", 65 << 20) + good[4:]))  # Over the cap.
-        self.assertIsNone(modules.lh_decompress(lh_stream(4, A_OR_COPY_OF_3, DISTANCE_ONE, bytes([0b10000000]))))  # A copy with nothing before it.
+        self.assertIsNone(modules.lh_decompress(b"\x10" + good[1:]))  # Another type.
+        self.assertIsNone(modules.lh_decompress(good[:8]))  # Too short.
+        self.assertIsNone(
+            modules.lh_decompress(b"\x40\0\0\0" + struct.pack("<I", 65 << 20) + good[4:])
+        )  # Over the cap.
+        self.assertIsNone(
+            modules.lh_decompress(lh_stream(4, A_OR_COPY_OF_3, DISTANCE_ONE, bytes([0b10000000])))
+        )  # A copy with nothing before it.
         self.assertIsNone(modules.lh_decompress(lh_stream(64, LITERALS_A_B, DISTANCE_ONE, bytes([0]))))  # Runs out.
         self.assertEqual(modules.decompress(b"@ not compressed"), b"@ not compressed")
 

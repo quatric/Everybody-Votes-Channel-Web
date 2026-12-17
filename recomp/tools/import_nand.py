@@ -19,6 +19,7 @@ The layout follows Dolphin's NANDImporter.cpp (GPL-2.0-or-later): each 16 KB clu
 AES-128-CBC with the console's NAND key and a zero IV, and the newest SFFS superblock
 holds the cluster chain (FAT) and the file tree (FST).
 """
+
 import argparse
 import os
 import shutil
@@ -28,12 +29,12 @@ import sys
 PAGE_DATA, PAGE_SPARE, PAGES_PER_CLUSTER = 0x800, 0x40, 8
 CLUSTER = PAGE_DATA * PAGES_PER_CLUSTER
 CLUSTERS = 0x8000
-SIZE_WITHOUT_SPARE = CLUSTERS * CLUSTER                            # 512 MB
+SIZE_WITHOUT_SPARE = CLUSTERS * CLUSTER  # 512 MB
 SIZE_WITH_SPARE = CLUSTERS * PAGES_PER_CLUSTER * (PAGE_DATA + PAGE_SPARE)
-KEYS_BYTES, NAND_KEY_AT = 0x400, 0x158                             # BootMii's keys.bin: the NAND key is in its OTP copy.
-SUPERBLOCK_FIRST_CLUSTER, SUPERBLOCK_CLUSTERS, SUPERBLOCKS = 0x7f00, 16, 16
-FAT_AT, FST_AT, FST_ENTRIES, FST_ENTRY = 12, 12 + 2 * CLUSTERS, 0x17ff, 0x20
-LAST_CLUSTER, NO_ENTRY = 0xfffb, 0xffff
+KEYS_BYTES, NAND_KEY_AT = 0x400, 0x158  # BootMii's keys.bin: the NAND key is in its OTP copy.
+SUPERBLOCK_FIRST_CLUSTER, SUPERBLOCK_CLUSTERS, SUPERBLOCKS = 0x7F00, 16, 16
+FAT_AT, FST_AT, FST_ENTRIES, FST_ENTRY = 12, 12 + 2 * CLUSTERS, 0x17FF, 0x20
+LAST_CLUSTER, NO_ENTRY = 0xFFFB, 0xFFFF
 FILE, FOLDER = 1, 2
 
 
@@ -52,6 +53,7 @@ def decryptor(key):
     def decrypt(data):
         worker = Cipher(algorithms.AES(key), modes.CBC(bytes(16))).decryptor()
         return worker.update(data) + worker.finalize()
+
     return decrypt
 
 
@@ -80,7 +82,7 @@ class Nand:
         page_bytes = PAGE_DATA + PAGE_SPARE
         self.file.seek(number * PAGES_PER_CLUSTER * page_bytes)
         raw = self.file.read(PAGES_PER_CLUSTER * page_bytes)
-        return b"".join(raw[i * page_bytes:i * page_bytes + PAGE_DATA] for i in range(PAGES_PER_CLUSTER))
+        return b"".join(raw[i * page_bytes : i * page_bytes + PAGE_DATA] for i in range(PAGES_PER_CLUSTER))
 
 
 def newest_superblock(nand):
@@ -96,10 +98,10 @@ def newest_superblock(nand):
 
 
 def entries(superblock):
-    fat = struct.unpack(f">{CLUSTERS}H", superblock[FAT_AT:FAT_AT + 2 * CLUSTERS])
+    fat = struct.unpack(f">{CLUSTERS}H", superblock[FAT_AT : FAT_AT + 2 * CLUSTERS])
     tree = []
     for i in range(FST_ENTRIES):
-        raw = superblock[FST_AT + i * FST_ENTRY:FST_AT + (i + 1) * FST_ENTRY]
+        raw = superblock[FST_AT + i * FST_ENTRY : FST_AT + (i + 1) * FST_ENTRY]
         name = raw[:12].split(b"\0")[0].decode("latin-1")
         mode, _, sub, sibling, size = struct.unpack(">BBHHI", raw[12:22])
         tree.append((name, mode & 3, sub, sibling, size))
@@ -134,7 +136,7 @@ def extract(nand, decrypt, fat, tree, entry, folder, counts, seen):
                     if cluster >= CLUSTERS:
                         stop(f"{name} runs off the end of the backup")
                     data = decrypt(nand.cluster(cluster))
-                    out.write(data[:min(left, CLUSTER)])
+                    out.write(data[: min(left, CLUSTER)])
                     left -= CLUSTER
                     cluster = fat[cluster]
             counts["files"] += 1
@@ -161,7 +163,7 @@ def main():
         stop(f"no keys: put BootMii's keys.bin at {keys_path}")
     if len(keys) != KEYS_BYTES:
         stop(f"{keys_path} is {len(keys)} bytes; BootMii's keys.bin is {KEYS_BYTES}")
-    decrypt = decryptor(keys[NAND_KEY_AT:NAND_KEY_AT + 16])
+    decrypt = decryptor(keys[NAND_KEY_AT : NAND_KEY_AT + 16])
     fat, tree = entries(newest_superblock(nand))
     if tree[0][1] != FOLDER:
         stop("the file tree has no root folder")

@@ -16,6 +16,7 @@ The player draws at the console's own scale, 2 unless --scale or WII_RECOMP_SCAL
 otherwise. With --save-reference the pictures are kept as the reference for later runs.
 Exits with 1 if a recording fails to play or a picture differs from its reference.
 """
+
 import argparse
 import os
 import re
@@ -55,19 +56,39 @@ def play(program, recording, out, repeat):
     """Times the processor in one run, and the graphics chip in another, as timing the chip
     waits for it after each frame it times."""
     with open(recording, "rb") as file:
-        frames = struct.unpack_from("<I", file.read(FRAME_COUNT_AT + 4), FRAME_COUNT_AT)[0]  # dff.c's HEADER_FRAME_COUNT.
+        frames = struct.unpack_from("<I", file.read(FRAME_COUNT_AT + 4), FRAME_COUNT_AT)[
+            0
+        ]  # dff.c's HEADER_FRAME_COUNT.
     environment = {key: value for key, value in os.environ.items() if key != "WII_RECOMP_GPU_TIMES"}
-    result = subprocess.run([str(program), str(recording), str(out), "--repeat", str(repeat)], capture_output=True, text=True, env=environment)
+    result = subprocess.run(
+        [str(program), str(recording), str(out), "--repeat", str(repeat)],
+        capture_output=True,
+        text=True,
+        env=environment,
+    )
     if result.returncode:
         return None, result.stdout + result.stderr
     timed = re.search(r"timed \d+ frames: ([\d.]+) ms each.*?([\d.]+) ms of it working", result.stdout)
     environment["WII_RECOMP_GPU_TIMES"] = str(max(frames, 2))
-    gpu = subprocess.run([str(program), str(recording), str(out) + "-gpu", "--repeat", "6"], capture_output=True, text=True, env=environment)
-    return {"wall": float(timed.group(1)) if timed else None, "cpu": float(timed.group(2)) if timed else None, "gpu": gpu_frames(gpu.stderr)}, ""
+    gpu = subprocess.run(
+        [str(program), str(recording), str(out) + "-gpu", "--repeat", "6"],
+        capture_output=True,
+        text=True,
+        env=environment,
+    )
+    return {
+        "wall": float(timed.group(1)) if timed else None,
+        "cpu": float(timed.group(2)) if timed else None,
+        "gpu": gpu_frames(gpu.stderr),
+    }, ""
 
 
 def compare(a, b):
-    result = subprocess.run([sys.executable, str(HERE / "compare_frames.py"), str(a), str(b), "--threshold", "0"], capture_output=True, text=True)
+    result = subprocess.run(
+        [sys.executable, str(HERE / "compare_frames.py"), str(a), str(b), "--threshold", "0"],
+        capture_output=True,
+        text=True,
+    )
     worst = re.search(r"worst ([\d.]+)", result.stdout)
     return result.returncode == 0, worst.group(1) if worst else "no frames"
 
@@ -75,8 +96,12 @@ def compare(a, b):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("folder")
-    parser.add_argument("--scale", help="the picture's size against the Wii's, such as 2 or 5/2, as WII_RECOMP_SCALE takes it")
-    parser.add_argument("--repeat", type=int, default=10, help="times to play each recording, the first left out of the timing")
+    parser.add_argument(
+        "--scale", help="the picture's size against the Wii's, such as 2 or 5/2, as WII_RECOMP_SCALE takes it"
+    )
+    parser.add_argument(
+        "--repeat", type=int, default=10, help="times to play each recording, the first left out of the timing"
+    )
     parser.add_argument("--reference", help="folder of pictures from an earlier run to compare with")
     parser.add_argument("--save-reference", help="folder to keep this run's pictures in")
     args = parser.parse_args()
@@ -93,13 +118,17 @@ def main():
             out = Path(temporary) / recording.stem
             timing, problem = play(program, recording, out, args.repeat)
             if timing is None:
-                print(f"{recording.stem:<28} failed: {problem.strip().splitlines()[-1] if problem.strip() else 'no output'}")
+                print(
+                    f"{recording.stem:<28} failed: {problem.strip().splitlines()[-1] if problem.strip() else 'no output'}"
+                )
                 failed = True
                 continue
             # The median, as a timed frame can be the one that brings all memory in.
             gpu = sorted(timing["gpu"], key=lambda frame: frame[0])
             middle = gpu[len(gpu) // 2] if gpu else None
-            costliest = ", ".join(f"{ms:.1f} {name}" for ms, name in sorted(middle[1], reverse=True)[:3]) if middle else ""
+            costliest = (
+                ", ".join(f"{ms:.1f} {name}" for ms, name in sorted(middle[1], reverse=True)[:3]) if middle else ""
+            )
             cpu, wall = (f"{timing[key]:.2f}" if timing[key] is not None else "-" for key in ("cpu", "wall"))
             print(f"{recording.stem:<28} {cpu:>7} {wall:>7} {f'{middle[0]:.2f}' if middle else '-':>7}  {costliest}")
             if args.reference:
