@@ -2,13 +2,13 @@
 #pragma once
 #include <stdint.h>
 
-#define AUDIO_SAMPLE_RATE 32000
-#define AUDIO_FRAME_SAMPLES 96  // 3 ms, the game's mixing step.
-#define AUDIO_CHANNELS 2
+#define AUDIO_SAMPLE_RATE   32000
+#define AUDIO_FRAME_SAMPLES 96 // 3 ms, the game's mixing step.
+#define AUDIO_CHANNELS      2
 
 void audio_start(void);
 void audio_update(uint64_t now);
-uint64_t audio_next_due(void);  // When the next audio interrupt is due, or 0 if none is.
+uint64_t audio_next_due(void); // When the next audio interrupt is due, or 0 if none is.
 
 // The audio DMA's registers, which hardware.c passes on, and a reset of the processor.
 int audio_dma_read(uint32_t address, int bytes, uint32_t *value);
@@ -24,5 +24,7 @@ void audio_pull(int16_t *output, uint32_t samples);
 // how often it ran dry, the samples of silence played for that, the samples dropped as
 // it was full, how often the DMA's clock let time go, and the least and most it held
 // when asked for sound (fill_low stays UINT32_MAX if it wasn't asked).
-typedef struct { uint32_t ran_dry, silence, dropped, let_go, fill_low, fill_high; } AudioCounts;
+typedef struct {
+    uint32_t ran_dry, silence, dropped, let_go, fill_low, fill_high;
+} AudioCounts;
 void audio_take_counts(AudioCounts *counts);

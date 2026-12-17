@@ -12,7 +12,7 @@
 #include "loader.h"
 
 #define CONSOLE_MENU 0x0000000100000002ull
-#define CONSOLE_DISC 0ull  // As a title to start: the disc in the drive.
+#define CONSOLE_DISC 0ull // As a title to start: the disc in the drive.
 
 // Sets up the console in `folder` and fills in what to boot: the Wii Menu, the disc in
 // the drive (CONSOLE_DISC), or an installed title. Stops with a clear message if it can't.

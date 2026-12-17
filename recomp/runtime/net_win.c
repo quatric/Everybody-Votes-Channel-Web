@@ -12,39 +12,86 @@
 #include "ios.h"
 #include "net.h"
 
-int net_ip_request(uint32_t command, uint32_t request) {
-  uint32_t code = rd32(request + 12);
-  if (command == IOS_IOCTLV) {
-    if (code == SO_STARTUP || code == SO_CLEANUP || code == SO_SETINTERFACEOPT) return 0;
-    gap_hit("ios.dev_net_ip_top", code);
-    return -E_NETUNREACH;
-  }
-  if (command != IOS_IOCTL) return IOS_UNHANDLED;
-  switch (code) {
-    case SO_INITINTERFACE: return 0;
-    case SO_GETHOSTID: return 0;  // No address: no link.
-    case SO_CLOSE: return -E_BADF;
+int net_ip_request(uint32_t command, uint32_t request)
+{
+    uint32_t code = rd32(request + 12);
+    if (command == IOS_IOCTLV) {
+        if (code == SO_STARTUP || code == SO_CLEANUP || code == SO_SETINTERFACEOPT) return 0;
+        gap_hit("ios.dev_net_ip_top", code);
+        return -E_NETUNREACH;
+    }
+    if (command != IOS_IOCTL) return IOS_UNHANDLED;
+    switch (code) {
+    case SO_INITINTERFACE:
+        return 0;
+    case SO_GETHOSTID:
+        return 0; // No address: no link.
+    case SO_CLOSE:
+        return -E_BADF;
     default:
-      gap_hit("ios.dev_net_ip_top", code);
-      return code == SO_SOCKET ? -E_NETUNREACH : -E_BADF;
-  }
+        gap_hit("ios.dev_net_ip_top", code);
+        return code == SO_SOCKET ? -E_NETUNREACH : -E_BADF;
+    }
 }
 
-int net_ssl_request(uint32_t command, uint32_t request) {
-  (void)command;
-  gap_hit("ios.dev_net_ssl", rd32(request + 12));
-  return IOS_UNHANDLED;
+int net_ssl_request(uint32_t command, uint32_t request)
+{
+    (void)command;
+    gap_hit("ios.dev_net_ssl", rd32(request + 12));
+    return IOS_UNHANDLED;
 }
 
-void net_update(uint64_t now) { (void)now; }
-int net_waiting(void) { return 0; }
-void net_hold(uint32_t request, int kind, uint32_t fd, uint64_t deadline) { (void)request; (void)kind; (void)fd; (void)deadline; }
-int net_ssl_retry(uint32_t request, int kind) { (void)request; (void)kind; return -1; }
-int net_socket_host(uint32_t fd) { (void)fd; return -1; }
-int net_socket_connected(uint32_t fd) { (void)fd; return 0; }
-void net_remember_program(const char *program) { (void)program; }
-uint32_t net_route_name(const char *name) { (void)name; return 0; }
-int net_route_address(uint32_t address, uint16_t port, struct sockaddr_in *out) { (void)address; (void)port; (void)out; return 0; }
-void net_stop_local_server(void) {}  // None is started here.
-uint8_t *net_opera_entry(long *bytes) { (void)bytes; return 0; }
+void net_update(uint64_t now)
+{
+    (void)now;
+}
+int net_waiting(void)
+{
+    return 0;
+}
+void net_hold(uint32_t request, int kind, uint32_t fd, uint64_t deadline)
+{
+    (void)request;
+    (void)kind;
+    (void)fd;
+    (void)deadline;
+}
+int net_ssl_retry(uint32_t request, int kind)
+{
+    (void)request;
+    (void)kind;
+    return -1;
+}
+int net_socket_host(uint32_t fd)
+{
+    (void)fd;
+    return -1;
+}
+int net_socket_connected(uint32_t fd)
+{
+    (void)fd;
+    return 0;
+}
+void net_remember_program(const char *program)
+{
+    (void)program;
+}
+uint32_t net_route_name(const char *name)
+{
+    (void)name;
+    return 0;
+}
+int net_route_address(uint32_t address, uint16_t port, struct sockaddr_in *out)
+{
+    (void)address;
+    (void)port;
+    (void)out;
+    return 0;
+}
+void net_stop_local_server(void) {} // None is started here.
+uint8_t *net_opera_entry(long *bytes)
+{
+    (void)bytes;
+    return 0;
+}
 #endif

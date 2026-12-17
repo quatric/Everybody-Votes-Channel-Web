@@ -5,9 +5,11 @@
 
 #include "remote_link.h"
 
-void link_backend_start(int mode) {
-  // Asked for real ones only (WII_RECOMP_REMOTES=real), none will come: said, not waited for.
-  if (mode == LINK_REAL) fprintf(stderr, "remotes: real Wii Remotes aren't read on Windows yet, so none will connect\n");
+void link_backend_start(int mode)
+{
+    // Asked for real ones only (WII_RECOMP_REMOTES=real), none will come: said, not waited for.
+    if (mode == LINK_REAL)
+        fprintf(stderr, "remotes: real Wii Remotes aren't read on Windows yet, so none will connect\n");
 }
 void link_backend_search(void) {}
 void link_backend_handover(void) {}

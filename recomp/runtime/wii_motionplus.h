@@ -9,7 +9,7 @@
 
 typedef enum { MOTIONPLUS_NOT_HERE, MOTIONPLUS_ANSWERED, MOTIONPLUS_PASSED_ON } MotionPlusAnswer;
 
-void motionplus_plug(int device, int present);  // Fresh, and not yet active.
+void motionplus_plug(int device, int present); // Fresh, and not yet active.
 int motionplus_present(int device);
 // Moves its activation and its check's answers along, and notices the attachment behind
 // it coming and going. `attached`: whether an attachment is plugged in behind it.

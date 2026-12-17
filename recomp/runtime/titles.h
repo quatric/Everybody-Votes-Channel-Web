@@ -5,18 +5,23 @@
 #include <stdint.h>
 
 enum {
-  TMD_HEADER_BYTES = 0x1e4, TMD_CONTENT_BYTES = 36, TMD_MAX_CONTENTS = 512,
-  TMD_MAX_BYTES = TMD_HEADER_BYTES + TMD_MAX_CONTENTS * TMD_CONTENT_BYTES,
-  TICKET_BYTES = 0x2a4, TICKET_VIEW_BYTES = 0xd8, MAX_TICKETS = 16,
-  TMD_VIEW_HEADER_BYTES = 0x5c, TMD_VIEW_CONTENT_BYTES = 16,
-  TITLE_PATH_BYTES = 64,
+    TMD_HEADER_BYTES = 0x1e4,
+    TMD_CONTENT_BYTES = 36,
+    TMD_MAX_CONTENTS = 512,
+    TMD_MAX_BYTES = TMD_HEADER_BYTES + TMD_MAX_CONTENTS * TMD_CONTENT_BYTES,
+    TICKET_BYTES = 0x2a4,
+    TICKET_VIEW_BYTES = 0xd8,
+    MAX_TICKETS = 16,
+    TMD_VIEW_HEADER_BYTES = 0x5c,
+    TMD_VIEW_CONTENT_BYTES = 16,
+    TITLE_PATH_BYTES = 64,
 };
 
 typedef struct {
-  uint32_t id;
-  uint16_t index, type;
-  uint64_t size;
-  const uint8_t *hash;  // 20 bytes, inside the TMD.
+    uint32_t id;
+    uint16_t index, type;
+    uint64_t size;
+    const uint8_t *hash; // 20 bytes, inside the TMD.
 } TmdContent;
 
 // Titles with metadata installed, and titles with a ticket, sorted. Return the count.

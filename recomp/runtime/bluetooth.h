@@ -6,11 +6,11 @@
 
 // Four remotes, then the board, in the order the console's settings keep them.
 enum { BLUETOOTH_DEVICES = 5, BLUETOOTH_BOARD = 4 };
-#define BLUETOOTH_FIRST_HANDLE 0x0100u  // Device n's connection is this plus n.
+#define BLUETOOTH_FIRST_HANDLE 0x0100u // Device n's connection is this plus n.
 
 // bluetooth.c: USB requests and HCI.
 int bluetooth_request(uint32_t command, uint32_t request);
-void bluetooth_closed(void);  // The game closed its handle on the chip.
+void bluetooth_closed(void); // The game closed its handle on the chip.
 void bluetooth_update(uint64_t now);
 void bluetooth_send_packet(const uint8_t *packet, uint32_t bytes);
 

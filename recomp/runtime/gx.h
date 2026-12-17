@@ -4,15 +4,15 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define XF_SIZE 0x1100
+#define XF_SIZE          0x1100
 #define MAX_TEXTURE_MAPS 8
 
 typedef struct {
-  uint32_t cp[256];       // Vertex formats and array locations.
-  uint32_t bp[256];       // Pixel state: textures, blending, depth.
-  uint32_t xf[XF_SIZE];   // Matrices and transform state.
-  uint32_t tev_color[8];  // Color stage registers, which share BP addresses
-  uint32_t tev_konst[8];  // with the stage constants; a flag picks between them.
+    uint32_t cp[256];      // Vertex formats and array locations.
+    uint32_t bp[256];      // Pixel state: textures, blending, depth.
+    uint32_t xf[XF_SIZE];  // Matrices and transform state.
+    uint32_t tev_color[8]; // Color stage registers, which share BP addresses
+    uint32_t tev_konst[8]; // with the stage constants; a flag picks between them.
 } GxState;
 
 extern GxState gx;
@@ -20,34 +20,57 @@ extern GxState gx;
 // Counters for the once-a-second report in debug.c.
 // Drains count the times the card was emptied in the middle of a frame; waited reads, the
 // copies the game's touch had to wait for. Both should be 0 in a smooth scene.
-typedef struct { unsigned draws, copies, to_screen, draw_done, new_shaders, new_pipelines, passes, drains, waited_reads; float slowest_shader_ms, worst_frame_ms; } GxStats;
+typedef struct {
+    unsigned draws, copies, to_screen, draw_done, new_shaders, new_pipelines, passes, drains, waited_reads;
+    float slowest_shader_ms, worst_frame_ms;
+} GxStats;
 extern GxStats gx_stats;
 
-enum { VERTEX_MATRIX_POSITION = 0, VERTEX_MATRIX_COORDINATE = 1, VERTEX_MATRICES = 1 + MAX_TEXTURE_MAPS, VERTEX_MATRIX_SLOTS = 12, VERTEX_NORMALS_UV = 5 };
+enum {
+    VERTEX_MATRIX_POSITION = 0,
+    VERTEX_MATRIX_COORDINATE = 1,
+    VERTEX_MATRICES = 1 + MAX_TEXTURE_MAPS,
+    VERTEX_MATRIX_SLOTS = 12,
+    VERTEX_NORMALS_UV = 5
+};
 // A spare matrix slot that tells a corner of a line or point drawn as a quad. See gx_draw_expanded.
 enum { VERTEX_CORNER = VERTEX_MATRICES };
 
 // A vertex as the game sent it, before any matrix. The shader's inputs follow this.
 typedef struct {
-  float position[3], normal[3];
-  float color[2][4];
-  // A vertex with three normals keeps the other two over the last coordinates, as they
-  // come with few of those, and everything else then costs nothing extra to pass around.
-  union {
-    float uv[MAX_TEXTURE_MAPS][2];
-    struct { float uv_kept[VERTEX_NORMALS_UV][2]; float tangent[3], binormal[3]; };
-  };
-  uint8_t matrix[VERTEX_MATRIX_SLOTS];  // Index of the position's matrix, then each coordinate's.
+    float position[3], normal[3];
+    float color[2][4];
+    // A vertex with three normals keeps the other two over the last coordinates, as they
+    // come with few of those, and everything else then costs nothing extra to pass around.
+    union
+    {
+        float uv[MAX_TEXTURE_MAPS][2];
+        struct {
+            float uv_kept[VERTEX_NORMALS_UV][2];
+            float tangent[3], binormal[3];
+        };
+    };
+    uint8_t matrix[VERTEX_MATRIX_SLOTS]; // Index of the position's matrix, then each coordinate's.
 } Vertex;
 
 enum {
-  ATTRIBUTE_POSITION = 0, ATTRIBUTE_NORMAL = 1, ATTRIBUTE_COLOR = 2, ATTRIBUTE_UV = 4, ATTRIBUTE_MATRICES = 12,
-  ATTRIBUTE_MATRIX_GROUPS = 3,
+    ATTRIBUTE_POSITION = 0,
+    ATTRIBUTE_NORMAL = 1,
+    ATTRIBUTE_COLOR = 2,
+    ATTRIBUTE_UV = 4,
+    ATTRIBUTE_MATRICES = 12,
+    ATTRIBUTE_MATRIX_GROUPS = 3,
 };
 
 enum {
-  PRIM_QUADS = 0, PRIM_QUADS2 = 1, PRIM_TRIANGLES = 2, PRIM_STRIP = 3, PRIM_FAN = 4,
-  PRIM_LINES = 5, PRIM_LINE_STRIP = 6, PRIM_POINTS = 7,
+    PRIM_QUADS = 0,
+    PRIM_QUADS2 = 1,
+    PRIM_TRIANGLES = 2,
+    PRIM_STRIP = 3,
+    PRIM_FAN = 4,
+    PRIM_LINES = 5,
+    PRIM_LINE_STRIP = 6,
+    PRIM_POINTS = 7,
 };
 
 int gx_transform_bounds(const Vertex *vertices, int count, float bounds[4]);
@@ -90,7 +113,11 @@ uint32_t gx_vertices_size(int format, int count);
 int gx_read_vertices(const uint8_t *data, int format, int count, Vertex *out);
 // The same for a draw inside a display list the chip was told to call, which may keep
 // what it decoded for the next call (gx_vertex.c).
-typedef struct { uint32_t address, bytes; uint64_t watched; const uint8_t *start; } GxCalledList;
+typedef struct {
+    uint32_t address, bytes;
+    uint64_t watched;
+    const uint8_t *start;
+} GxCalledList;
 extern GxCalledList gx_called_list;
 int gx_read_list_vertices(const uint8_t *data, int format, int count, Vertex *out);
 int gx_lists_kept(void);
@@ -102,15 +129,15 @@ enum { CACHED_NORMAL, CACHED_TANGENT, CACHED_BINORMAL, CACHED_NORMALS };
 extern float gx_cached_normals[CACHED_NORMALS][4];
 
 typedef struct {
-  uint32_t width, height, levels;  // Each level follows the last in `rgba`, half the size.
-  uint8_t *rgba;
+    uint32_t width, height, levels; // Each level follows the last in `rgba`, half the size.
+    uint8_t *rgba;
 } DecodedTexture;
 
 // What a texture was when last decoded: its identity, and the memory watch's count for
 // the bytes that identity was worked out from (memory_watch.h).
 typedef struct {
-  uint64_t key, watched, bytes_hash;
-  uint32_t hashed_address, hashed_bytes;
+    uint64_t key, watched, bytes_hash;
+    uint32_t hashed_address, hashed_bytes;
 } TextureMemo;
 
 // Counts of register writes, so what is worked out from them can be kept until the next.
@@ -124,7 +151,7 @@ void gx_xf_note(uint32_t address, uint32_t count);
 // Decodes the texture a map points at, or returns 0 if it has none, or if it is what the
 // memo says it was.
 DecodedTexture gx_decode_texture(int map, TextureMemo *memo);
-uint64_t gx_palette_identity(uint32_t image, uint32_t palette);  // Which colors a paletted image has now; 0 for others.
+uint64_t gx_palette_identity(uint32_t image, uint32_t palette); // Which colors a paletted image has now; 0 for others.
 void gx_palette_peek(uint32_t slot, uint16_t *out, int count);  // A palette's first entries, for the draw inspector.
 void gx_load_palette(void);
 void gx_restore_palettes(const uint8_t *texture_memory);
@@ -142,87 +169,96 @@ enum { MAX_STAGES = 16, TEV_INDIRECT_SOURCES = 4, TEV_INDIRECT_MATRICES = 3 };
 
 // One color stage, as far as a shader needs to know. See gx_tev.c.
 typedef struct {
-  uint8_t color_in[4], alpha_in[4];
-  uint8_t color_bias, color_subtract, color_clamp, color_scale, color_target;
-  uint8_t alpha_bias, alpha_subtract, alpha_clamp, alpha_scale, alpha_target;
-  uint8_t reads_texture, texture_on, map, coordinate, texture_swap;
-  uint8_t reads_raster, raster, raster_swap;
-  uint8_t konst_color, konst_alpha;
-  // `indirect` works out the coordinate. `indirect_used` also samples through it, and
-  // `indirect_read` means it reads a fetch. Without that, a coordinate may still be wrapped or
-  // be needed by the next stage. Matrix is 1-3, or 0 for none.
-  uint8_t indirect, indirect_used, indirect_read, indirect_fetch, indirect_format, indirect_bias, indirect_matrix, indirect_kind, bump_alpha;
-  uint8_t wrap_s, wrap_t, add_previous;
+    uint8_t color_in[4], alpha_in[4];
+    uint8_t color_bias, color_subtract, color_clamp, color_scale, color_target;
+    uint8_t alpha_bias, alpha_subtract, alpha_clamp, alpha_scale, alpha_target;
+    uint8_t reads_texture, texture_on, map, coordinate, texture_swap;
+    uint8_t reads_raster, raster, raster_swap;
+    uint8_t konst_color, konst_alpha;
+    // `indirect` works out the coordinate. `indirect_used` also samples through it, and
+    // `indirect_read` means it reads a fetch. Without that, a coordinate may still be wrapped or
+    // be needed by the next stage. Matrix is 1-3, or 0 for none.
+    uint8_t indirect, indirect_used, indirect_read, indirect_fetch, indirect_format, indirect_bias, indirect_matrix,
+        indirect_kind, bump_alpha;
+    uint8_t wrap_s, wrap_t, add_previous;
 } TevStage;
 
 // One of the four textures indirect stages read their offsets from.
 typedef struct {
-  uint8_t map, coordinate, shift_s, shift_t;
+    uint8_t map, coordinate, shift_s, shift_t;
 } TevIndirectSource;
 
 
 // What decides which shader a draw needs. Zeroed before filling, so it can be compared and hashed.
 typedef struct {
-  uint8_t stages, alpha_test, alpha_first, alpha_second, alpha_logic, constant_alpha;
-  uint8_t wrap_output;  // The last stage may leave a value outside 0 to 1, and only its low byte counts.
-  uint8_t projected;  // Which coordinates need dividing by their third value at each pixel.
-  uint8_t no_coordinates;  // The game enabled no texture coordinates, which changes what stages read.
-  uint8_t bump_alpha;  // Some stage makes a bump alpha.
-  uint8_t biased_maps;  // Maps with a level of detail bias, which most have none of.
-  uint8_t diagonal_maps;  // Maps whose level of detail comes from the diagonals: see add_stage in gx_tev.c.
-  uint8_t depth_mode, depth_format, depth_from_copy;
-  uint8_t early_depth;  // Depth is tested and stored before the alpha test, which can fail. Only with alpha_test.
-  uint8_t fog_type, fog_orthographic, fog_range, fog_none;  // None: proven to add nothing to this draw.
-  uint8_t logic_help;  // What the shader does for a logic operation done by blending. See read_logic in gx_tev.c.  // Fog's function, 0 for none. See read_fog in gx_tev.c.
-  TevIndirectSource indirect_source[TEV_INDIRECT_SOURCES];
-  TevStage stage[MAX_STAGES];
+    uint8_t stages, alpha_test, alpha_first, alpha_second, alpha_logic, constant_alpha;
+    uint8_t wrap_output;    // The last stage may leave a value outside 0 to 1, and only its low byte counts.
+    uint8_t projected;      // Which coordinates need dividing by their third value at each pixel.
+    uint8_t no_coordinates; // The game enabled no texture coordinates, which changes what stages read.
+    uint8_t bump_alpha;     // Some stage makes a bump alpha.
+    uint8_t biased_maps;    // Maps with a level of detail bias, which most have none of.
+    uint8_t diagonal_maps;  // Maps whose level of detail comes from the diagonals: see add_stage in gx_tev.c.
+    uint8_t depth_mode, depth_format, depth_from_copy;
+    uint8_t early_depth; // Depth is tested and stored before the alpha test, which can fail. Only with alpha_test.
+    uint8_t fog_type, fog_orthographic, fog_range, fog_none; // None: proven to add nothing to this draw.
+    uint8_t logic_help; // What the shader does for a logic operation done by blending. See read_logic in gx_tev.c.  //
+                        // Fog's function, 0 for none. See read_fog in gx_tev.c.
+    TevIndirectSource indirect_source[TEV_INDIRECT_SOURCES];
+    TevStage stage[MAX_STAGES];
 } TevKey;
 
 // What a shader reads at run time. The layout matches the PixelValues block.
 typedef struct {
-  float registers[4][4], constants[4][4];
-  float alpha_settings[4];  // First and second alpha reference, the constant output alpha, then the depth bias,
-                            // or with frozen depth the plane's depth at the picture's corner.
-  float indirect_row_s[TEV_INDIRECT_MATRICES][4], indirect_row_t[TEV_INDIRECT_MATRICES][4];
-  float map_size[MAX_TEXTURE_MAPS][4];  // Each map's width and height, then each coordinate's scale.
-  float map_bias[MAX_TEXTURE_MAPS / 4][4];
-  float fog_color[4], fog_settings[4];  // Color in 255ths, then A, C, B's magnitude and B's shift.
-  float fog_range_center[4];  // The picture column at the center and the viewport's half width, then with
-                              // frozen depth the plane's slope across and down, per pixel.
-  float fog_range_k[3][4];  // Ten values from the edge in to the center.
+    float registers[4][4], constants[4][4];
+    float alpha_settings[4]; // First and second alpha reference, the constant output alpha, then the depth bias,
+                             // or with frozen depth the plane's depth at the picture's corner.
+    float indirect_row_s[TEV_INDIRECT_MATRICES][4], indirect_row_t[TEV_INDIRECT_MATRICES][4];
+    float map_size[MAX_TEXTURE_MAPS][4]; // Each map's width and height, then each coordinate's scale.
+    float map_bias[MAX_TEXTURE_MAPS / 4][4];
+    float fog_color[4], fog_settings[4]; // Color in 255ths, then A, C, B's magnitude and B's shift.
+    float fog_range_center[4];           // The picture column at the center and the viewport's half width, then with
+                                         // frozen depth the plane's slope across and down, per pixel.
+    float fog_range_k[3][4];             // Ten values from the edge in to the center.
 } TevValues;
 
 typedef struct {
-  char *characters;
-  size_t used, size;
+    char *characters;
+    size_t used, size;
 } ShaderText;
 
 // One lighting control word, as far as a shader needs to know. See gx_light.c.
 typedef struct {
-  uint8_t vertex_base, lit, vertex_start, lights, diffuse, attenuation;
+    uint8_t vertex_base, lit, vertex_start, lights, diffuse, attenuation;
 } ChannelKey;
 
 // How one texture coordinate is made. See gx_transform.c.
 typedef struct {
-  uint8_t generated, from_color, source, projected, normalized, keeps_z;
-  uint8_t third_varies;  // Its third value may not be 1 at the end.
-  uint8_t emboss, emboss_source, emboss_light;
+    uint8_t generated, from_color, source, projected, normalized, keeps_z;
+    uint8_t third_varies; // Its third value may not be 1 at the end.
+    uint8_t emboss, emboss_source, emboss_light;
 } CoordinateKey;
 
 // What decides which vertex shader a draw needs. Zeroed before filling, like TevKey.
 typedef struct {
-  uint8_t coordinates_read, coordinates_made, coordinates_projected, channels_read, channels_used, has_normal, normals_present, embossed, uses_lights, post_matrices;
-  uint8_t channels_zero;  // Read by the stages but past the game's count of channels, so 0.
-  uint8_t expanded;  // Lines or points, drawn as quads.
-  ChannelKey color[2], alpha[2];
-  CoordinateKey coordinate[MAX_TEXTURE_MAPS];
+    uint8_t coordinates_read, coordinates_made, coordinates_projected, channels_read, channels_used, has_normal,
+        normals_present, embossed, uses_lights, post_matrices;
+    uint8_t channels_zero; // Read by the stages but past the game's count of channels, so 0.
+    uint8_t expanded;      // Lines or points, drawn as quads.
+    ChannelKey color[2], alpha[2];
+    CoordinateKey coordinate[MAX_TEXTURE_MAPS];
 } VertexKey;
 
 // Where shader text says each varying goes.
 enum { GX_VARYING_UV = 0, GX_VARYING_COLOR = MAX_TEXTURE_MAPS };
 
 enum {
-  CONSTANTS_PIXEL, CONSTANTS_DRAW, CONSTANTS_MATRICES, CONSTANTS_NORMALS, CONSTANTS_POST, CONSTANTS_LIGHTS, CONSTANTS_BLOCKS,
+    CONSTANTS_PIXEL,
+    CONSTANTS_DRAW,
+    CONSTANTS_MATRICES,
+    CONSTANTS_NORMALS,
+    CONSTANTS_POST,
+    CONSTANTS_LIGHTS,
+    CONSTANTS_BLOCKS,
 };
 
 void gx_text_add(ShaderText *text, const char *format, ...);
@@ -247,14 +283,14 @@ void gx_constants_send(int binding, const void *data, size_t bytes);
 
 // The chip's own picture buffer, kept apart from the window as games draw helper
 // images in the part of it that never reaches the screen.
-#define EFB_WIDTH 640
+#define EFB_WIDTH  640
 #define EFB_HEIGHT 528
 // The picture's size against the Wii's: 2 unless WII_RECOMP_SCALE asks for another, such
 // as 5/2 or 3/2, read as the program starts (gx_draw.c). It can be a fraction, so always
 // multiply by it, as in width * EFB_SCALE, which leaves the division for last.
 extern int gx_scale_numerator, gx_scale_denominator;
 #define EFB_SCALE gx_scale_numerator / gx_scale_denominator
-void gx_choose_scale(void);  // Once the title is loaded, before anything is drawn.
+void gx_choose_scale(void); // Once the title is loaded, before anything is drawn.
 #define MAX_VERTICES 65536
 struct GxTexture;
 void gx_copy_rectangle(int *x, int *y, int *width, int *height);
@@ -278,17 +314,18 @@ int gx_efb_write(uint32_t address, uint32_t value, int bytes);
 extern int gx_efb_pokes_waiting;
 void gx_efb_send_pokes(void);
 void gx_efb_changed(void);
-void gx_efb_shown(void);  // A picture was shown: changed, with nothing drawn since.
-int gx_screen_copy_went_to(uint32_t address);  // A recent copy to the screen went there.
-int gx_draw_started(void);  // The backend has started, so it can be asked to read.
-void gx_draw_start(void);    // Starts the backend if nothing has yet: a program may copy before it draws.
+void gx_efb_shown(void);                      // A picture was shown: changed, with nothing drawn since.
+int gx_screen_copy_went_to(uint32_t address); // A recent copy to the screen went there.
+int gx_draw_started(void);                    // The backend has started, so it can be asked to read.
+void gx_draw_start(void); // Starts the backend if nothing has yet: a program may copy before it draws.
 // The bounding box (gx_efb.c): on from a write to BP 0x55 or 0x56 until it's read or a
 // picture is shown, while every pixel drawn widens it.
 extern int gx_bounding_box_on;
 void gx_bounding_box_write(int reg, uint32_t data);
 int gx_bounding_box_read(uint32_t address, uint32_t *value);
 void gx_bounding_box_off(void);
-void gx_bounding_box_started(void);  // Sends what was set before the backend started.  // Anything drawn, cleared or poked, so peeks look again.
+void gx_bounding_box_started(
+    void); // Sends what was set before the backend started.  // Anything drawn, cleared or poked, so peeks look again.
 // Runs work on the thread that owns the graphics backend, waiting for it (gx_fifo.c),
 // once every command sent before has run: for a look at the picture, which must show them.
 void gx_run_on_graphics(void (*work)(void *), void *argument);

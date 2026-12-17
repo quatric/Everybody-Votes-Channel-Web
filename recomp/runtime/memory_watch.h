@@ -11,7 +11,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define WATCH_NONE (~0ull)  // The range can't be watched: read it.
+#define WATCH_NONE (~0ull) // The range can't be watched: read it.
 
 // Starts watching a range of guest memory, if it isn't already, and returns its count now.
 uint64_t watch_range(uint32_t address, uint32_t bytes);
@@ -26,11 +26,11 @@ void watch_before_write(const void *host_address, size_t bytes);
 // lets the range go and fills it in before the access carries on. A held page counts as
 // watched, its count unchanging until it's let go, which counts as a write. Holding says
 // 0 if the range can't be held, as when watching is off.
-typedef void (*WatchResolver)(uint32_t physical);  // Given the address touched.
+typedef void (*WatchResolver)(uint32_t physical); // Given the address touched.
 void watch_set_resolver(WatchResolver resolver);
 int watch_hold(uint32_t address, uint32_t bytes);
-void watch_release(uint32_t address, uint32_t bytes);  // Opens the pages for writing.
-int watch_held(uint32_t address, uint32_t bytes);  // Any page of it.
+void watch_release(uint32_t address, uint32_t bytes); // Opens the pages for writing.
+int watch_held(uint32_t address, uint32_t bytes);     // Any page of it.
 // Pages let go so far, so a caller can tell nothing was let go since it last looked.
 unsigned watch_releases(void);
 // Each new picture, so pages written in frame after frame can be told apart.
