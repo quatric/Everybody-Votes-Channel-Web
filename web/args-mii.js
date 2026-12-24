@@ -46,17 +46,22 @@ if (typeof window !== "undefined") {
     if (method === "HEAD") return reply(response.status, response.statusText || "OK", kept, new Uint8Array(0), +response.headers.get("content-length") || 0);
     return reply(response.status, response.statusText || "OK", kept, new Uint8Array(await response.arrayBuffer()));
   };
-  Module["wiiHttp"] = async function (slot, pointer, length) {
-    var request = HEAPU8.slice(pointer, pointer + length), response;
-    Module["_web_http_release"](pointer);
+  // The program hands over where its request lies (slot: a request's state and length words, then room for the
+  // answer), and gets the answer written straight into memory both share, then its state set to done (2).
+  // A closed socket's request has state 3 by then, and its slot is only freed (0).
+  Module["wiiHttp"] = async function (slot, sentPointer, sentLength, answerPointer, answerBytes) {
+    var sent = HEAPU8.slice(sentPointer, sentPointer + sentLength), response;
     try {
-      response = await answer(request);
+      response = await answer(sent);
     } catch (error) {
       console.error("net: " + error);
       response = reply(502, "Bad Gateway", {}, new Uint8Array(0));
     }
-    HEAPU8.set(response, Module["_web_http_buffer"](slot, response.length));
-    Module["_web_http_finish"](slot);
+    if (response.length > answerBytes) response = reply(502, "Bad Gateway", {}, encoder.encode("The answer is too big for the console."));
+    HEAPU8.set(response, answerPointer);
+    var words = new Int32Array(HEAPU8.buffer), at = slot >> 2;
+    Atomics.store(words, at + 1, response.length);
+    if (Atomics.compareExchange(words, at, 1, 2) === 3) Atomics.store(words, at, 0);
   };
   Module["preRun"] = (Module["preRun"] || []).concat([function () {
     function copyTree(from, to) {

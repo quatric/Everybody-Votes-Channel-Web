@@ -38,6 +38,12 @@
 <div id="status"><div id="status-text">Loading…</div><div class="hint">Click the picture to start the sound.</div></div>
 <script>
   var canvas = document.getElementById('canvas'), statusBox = document.getElementById('status');
+  // The game draws on a canvas of its own in its worker and sends each finished picture here.
+  var shown = canvas.getContext('bitmaprenderer');
+  new BroadcastChannel('wii-recomp-frames').onmessage = function (e) {
+    if (canvas.width !== e.data.width || canvas.height !== e.data.height) { canvas.width = e.data.width; canvas.height = e.data.height; }
+    shown.transferFromImageBitmap(e.data);
+  };
   var Module = {
     canvas: canvas,
     print: function (text) { console.log(text); },
