@@ -8,7 +8,12 @@ extracted.partial/
 roms/
 
 # Left over from the browser version: converted game assets and saved progress.
-web/
+web/build*/
+web/.venv/
+web/data/*.bin
+web/data/*.hex
+web/data/wii-number.txt
+__pycache__/
 data/
 # Except the audio processor's free boot ROM and filter table, which Dolphin ships.
 !recomp/runtime/data/

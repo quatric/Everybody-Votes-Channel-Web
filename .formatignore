@@ -1,6 +1,7 @@
 # Paths (directories or files) that the C formatter must leave alone.
 # Third-party, generated and Objective-C code is kept byte-for-byte.
 recomp/runtime/wii_attachment_tables.h
+recomp/runtime/wii_motionplus_challenge.h
 extracted
 recomp/build
 recomp/build-*
