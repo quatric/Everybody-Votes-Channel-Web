@@ -88,8 +88,8 @@ TITLE_LINK_FLAGS = {
 # What the console and a title share. A title built against other versions is refused.
 INTERFACE_HEADERS = ["cpu.h", "guest_memory.h", "title.h", "modules.h"]
 AUDIO_SOURCES = {"darwin": "audio_output_mac.c", "linux": "audio_output_linux.c", "win32": "audio_output_win.c"}
-# The browser build (web/build.sh) has its own window and sound; a native console leaves them out.
-WEB_SOURCES = ["window_web.c", "audio_output_web.c"]
+# The browser build (web/build.sh) has its own window, sound and remotes; a native console leaves them out.
+WEB_SOURCES = ["window_web.c", "audio_output_web.c", "remote_link_web.c"]
 # The network uses POSIX sockets and fork; Windows has net_win.c in their place for now.
 NETWORK_SOURCES = {"win32": ["net_win.c"]}
 POSIX_NETWORK_SOURCES = ["net_ip.c", "net_ssl.c", "net_routes.c"]

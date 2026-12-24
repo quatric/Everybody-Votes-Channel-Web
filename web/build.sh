@@ -73,9 +73,9 @@ xargs -P "$(sysctl -n hw.ncpu 2>/dev/null || nproc)" -I{} bash -c 'compile {}' <
 
 mkdir -p "$OUT/site"
 { echo "Module[\"newMii\"] = \"$([ -n "$MII" ] && tr -d '[:space:]' < "$MII")\";"; echo "Module[\"needsMii\"] = \"$NEEDS_MII\";"; } > "$WORK/seed.js"
-emcc "$WORK"/obj/*.o ${LINK_EXTRA:-} -O2 -pthread -sASYNCIFY -sPROXY_TO_PTHREAD -sPTHREAD_POOL_SIZE=8 \
+emcc "$WORK"/obj/*.o -O2 -pthread -sASYNCIFY -sPROXY_TO_PTHREAD -sPTHREAD_POOL_SIZE=8 \
   -sINITIAL_MEMORY=1073741824 -sSTACK_SIZE=2097152 \
-  --use-port=sdl3 -sFULL_ES3 -sOFFSCREEN_FRAMEBUFFER=1 -lidbfs.js -sFORCE_FILESYSTEM=1 \
+  --use-port=sdl3 -sFULL_ES3 -lidbfs.js -sFORCE_FILESYSTEM=1 \
   -sEXPORTED_RUNTIME_METHODS=FS,IDBFS,callMain -sENVIRONMENT=web,worker \
   --shell-file web/shell.html --pre-js "$WORK/seed.js" --pre-js web/data/regions.js --pre-js web/args-mii.js \
   --preload-file "$WORK/disc@/disc" --preload-file "$WORK/base@/base" \
