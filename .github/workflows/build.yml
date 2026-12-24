@@ -1,0 +1,173 @@
+name: Build
+
+# Everything here builds without a game: the console, the tests and the browser runtime.
+# Games and channels are translated on your own computer from your own copies.
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  console:
+    name: Console (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: linux-x86_64, os: ubuntu-24.04}
+          - {name: linux-arm64, os: ubuntu-24.04-arm}
+          - {name: macos-arm64, os: macos-15}
+          - {name: macos-x86_64, os: macos-15-intel}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang ninja-build libglfw3-dev libvulkan-dev libshaderc-dev libasound2-dev \
+            libgl-dev cmake libudev-dev libx11-dev libxext-dev libwayland-dev libxkbcommon-dev libpulse-dev
+          recomp/tools/sdl3_setup.sh
+
+      - name: Install tools (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install ninja glfw molten-vk vulkan-loader vulkan-headers shaderc sdl3
+          echo "SDL3_PREFIX=$(brew --prefix)" >> "$GITHUB_ENV"
+          echo "CPATH=$(brew --prefix)/include" >> "$GITHUB_ENV"
+          echo "LIBRARY_PATH=$(brew --prefix)/lib" >> "$GITHUB_ENV"
+          echo "VULKAN_SDK=$(brew --prefix)" >> "$GITHUB_ENV"
+
+      - name: Build the console
+        run: |
+          mkdir -p recomp/build/obj
+          python3 recomp/translate/build_file.py recomp/build
+          ninja -C recomp/build wii-recomp
+
+      - name: Package
+        run: |
+          name=wii-recomp-${{ matrix.name }}
+          mkdir "$name"
+          cp recomp/build/wii-recomp LICENSE CREDITS.md README.md "$name/"
+          tar -czf "$name.tar.gz" "$name"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: wii-recomp-${{ matrix.name }}.tar.gz
+          if-no-files-found: error
+
+  windows:
+    name: Console (windows-x86_64)
+    runs-on: windows-2025
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANG64
+          update: true
+          install: >-
+            zip
+            mingw-w64-clang-x86_64-clang
+            mingw-w64-clang-x86_64-lld
+            mingw-w64-clang-x86_64-ninja
+            mingw-w64-clang-x86_64-python
+            mingw-w64-clang-x86_64-glfw
+            mingw-w64-clang-x86_64-sdl3
+            mingw-w64-clang-x86_64-vulkan-headers
+            mingw-w64-clang-x86_64-vulkan-loader
+            mingw-w64-clang-x86_64-shaderc
+
+      - name: Build the console
+        run: |
+          export MSYS2_ROOT="$(cygpath -m /)"
+          mkdir -p recomp/build/obj
+          python recomp/translate/build_file.py recomp/build
+          ninja -C recomp/build wii-recomp.exe
+
+      - name: Package
+        run: |
+          name=wii-recomp-windows-x86_64
+          mkdir "$name"
+          cp recomp/build/wii-recomp.exe LICENSE CREDITS.md README.md "$name/"
+          zip -r "$name.zip" "$name"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x86_64
+          path: wii-recomp-windows-x86_64.zip
+          if-no-files-found: error
+
+  web:
+    name: Browser runtime
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: mymindstorm/setup-emsdk@v14
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Compile the runtime for the browser
+        run: web/check.sh
+
+      - name: Test guest threads on the web
+        run: python3 -m unittest discover -s test -p 'test_recomp_threads_web.py'
+
+  tests:
+    name: Tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang ninja-build make libglfw3-dev libvulkan-dev libshaderc-dev libasound2-dev \
+            mesa-vulkan-drivers libgl-dev cmake libudev-dev libx11-dev libxext-dev libwayland-dev libxkbcommon-dev libpulse-dev
+          recomp/tools/sdl3_setup.sh
+          python3 -m pip install --break-system-packages cryptography pillow
+
+      - name: Run the tests
+        run: python3 -m unittest discover test
+
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [console, windows, web, tests]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<'EOF'
+          The console, built for Linux (x86-64 and Arm), macOS (Apple silicon and Intel) and Windows.
+
+          These are the console alone: no game, channel or Nintendo software is included. You bring your
+          own copies and translate them on your computer, as the README describes. The console still needs
+          GLFW, SDL3, the Vulkan loader and shaderc installed (see "Install the tools" in the README).
+
+          The browser version is built from your own channel with `web/build.sh`.
+          EOF
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes-file notes.md

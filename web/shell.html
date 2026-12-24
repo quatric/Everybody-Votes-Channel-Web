@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>@NAME@</title>
+<script>
+  // The game's sound makes its own AudioContext, which a browser starts suspended: every one is
+  // kept here so the first click or key can start it.
+  (function () {
+    var Real = window.AudioContext || window.webkitAudioContext, list = [];
+    if (Real) {
+      var Wrapped = function (options) { var context = new Real(options); list.push(context); return context; };
+      Wrapped.prototype = Real.prototype;
+      window.AudioContext = window.webkitAudioContext = Wrapped;
+    }
+    function wake() { list.forEach(function (c) { if (c.state !== 'running') c.resume(); }); }
+    ['pointerup', 'click', 'keydown', 'touchend'].forEach(function (type) { document.addEventListener(type, wake, true); });
+  })();
+</script>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none;
+    -webkit-user-select: none; user-select: none; touch-action: none; }
+  #canvas { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); display: block; background: #000;
+    width: min(100vw, calc(100vh * 16 / 9)); height: min(100vh, calc(100vw * 9 / 16)); outline: none; }
+  #status { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 10px; background: #000; color: #ddd; z-index: 2; font: 16px/1.4 system-ui, sans-serif; text-align: center; padding: 24px; }
+  #status.done { display: none; }
+  #status .hint { color: #888; font-size: 13px; }
+  #note { position: fixed; top: 0; left: 0; right: 0; z-index: 3; padding: 8px 12px; background: #222; color: #eee; text-align: center;
+    font: 14px/1.4 system-ui, sans-serif; }
+  #note a { color: #8cf; }
+</style>
+</head>
+<body>
+<canvas id="canvas" width="1280" height="720" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
+<div id="note" hidden></div>
+<div id="status"><div id="status-text">Loading…</div><div class="hint">Click the picture to start the sound.</div></div>
+<script>
+  var canvas = document.getElementById('canvas'), statusBox = document.getElementById('status');
+  var Module = {
+    canvas: canvas,
+    print: function (text) { console.log(text); },
+    printErr: function (text) { console.error(text); },
+    setStatus: function (text) {
+      if (text === '') { statusBox.classList.add('done'); return; }
+      document.getElementById('status-text').textContent = text;
+    },
+    monitorRunDependencies: function () {}
+  };
+  window.addEventListener('error', function (e) {
+    document.getElementById('status-text').textContent = 'The program stopped: ' + e.message;
+    statusBox.classList.remove('done');
+  });
+  if (!self.crossOriginIsolated) {
+    document.getElementById('status-text').textContent =
+      'This page needs the headers web/serve.py sends (it can\'t run threads without them). Start it with: python3 serve.py';
+  }
+  // The game reads keys by GLFW's numbers (controllers.ini names them); this is event.code -> that number.
+  var KEYS = { Space: 32, Quote: 39, Comma: 44, Minus: 45, Period: 46, Slash: 47, Semicolon: 59, Equal: 61, BracketLeft: 91,
+    Backslash: 92, BracketRight: 93, Backquote: 96, Escape: 256, Enter: 257, Tab: 258, Backspace: 259, Insert: 260, Delete: 261,
+    ArrowRight: 262, ArrowLeft: 263, ArrowDown: 264, ArrowUp: 265, PageUp: 266, PageDown: 267, Home: 268, End: 269,
+    ShiftLeft: 340, ControlLeft: 341, AltLeft: 342, ShiftRight: 344, ControlRight: 345, AltRight: 346 };
+  function keyNumber(code) {
+    if (KEYS[code]) return KEYS[code];
+    var m = /^Key([A-Z])$/.exec(code); if (m) return m[1].charCodeAt(0);
+    m = /^Digit([0-9])$/.exec(code); if (m) return m[1].charCodeAt(0);
+    m = /^F([0-9]+)$/.exec(code); if (m && Number(m[1]) <= 12) return 289 + Number(m[1]);
+    return 0;
+  }
+  function call(name) {  // Exported calls from here go on to the thread the game's main() runs on.
+    if (typeof Module[name] === 'function') Module[name].apply(null, Array.prototype.slice.call(arguments, 1));
+  }
+  var held = {};
+  function key(e, down) {
+    var n = keyNumber(e.code);
+    if (!n) return;
+    e.preventDefault();
+    if (e.repeat || !!held[n] === down) return;
+    if (down) held[n] = true; else delete held[n];
+    hold('k' + n, down, function (on) { call('_web_key', n, on); });
+  }
+  // The game reads buttons once a frame (a sixtieth of a second), and a click can be pressed and let go in
+  // between: each press lasts at least this long.
+  var HOLD_MS = 100, pressedAt = {};
+  function hold(id, down, send) {
+    if (down) { pressedAt[id] = performance.now(); send(1); return; }
+    var wait = Math.max(0, HOLD_MS - (performance.now() - (pressedAt[id] || 0)));
+    setTimeout(function () { send(0); }, wait);
+  }
+  document.addEventListener('keydown', function (e) { key(e, true); });
+  document.addEventListener('keyup', function (e) { key(e, false); });
+  window.addEventListener('blur', function () { Object.keys(held).forEach(function (n) { call('_web_key', Number(n), 0); }); held = {}; });
+  // The mouse (or one finger) is the remote's pointer; left is A, right is B.
+  function point(clientX, clientY) {
+    var r = canvas.getBoundingClientRect();
+    call('_web_pointer', ((clientX - r.left) / r.width) * 2 - 1, ((clientY - r.top) / r.height) * 2 - 1);
+  }
+  canvas.addEventListener('mousemove', function (e) { point(e.clientX, e.clientY); });
+  function button(which, down) { hold('b' + which, down, function (on) { call('_web_button', which, on); }); }
+  canvas.addEventListener('mousedown', function (e) { point(e.clientX, e.clientY); button(e.button === 2 ? 1 : 0, true); });
+  canvas.addEventListener('mouseup', function (e) { button(e.button === 2 ? 1 : 0, false); });
+  canvas.addEventListener('touchstart', function (e) { var t = e.touches[0]; point(t.clientX, t.clientY); button(0, true); e.preventDefault(); }, { passive: false });
+  canvas.addEventListener('touchmove', function (e) { var t = e.touches[0]; point(t.clientX, t.clientY); e.preventDefault(); }, { passive: false });
+  canvas.addEventListener('touchend', function (e) { button(0, false); e.preventDefault(); }, { passive: false });
+  canvas.focus();
+</script>
+{{{ SCRIPT }}}
+</body>
+</html>
