@@ -9,6 +9,13 @@
 #include <stdlib.h>
 #include <sys/stat.h>
 #include <string.h>
+// titles.c asks which area the console is set to; this one has no setting.txt.
+int console_setting(const char *name, char *out, size_t limit)
+{
+    (void)name, (void)out, (void)limit;
+    return 0;
+}
+
 int console_running(void)
 {
     return 0;

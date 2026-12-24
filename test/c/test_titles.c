@@ -6,6 +6,13 @@
 #include "titles.h"
 #include <stddef.h>
 #include <string.h>
+
+// titles.c asks which area the console is set to; this one has no setting.txt.
+int console_setting(const char *name, char *out, size_t limit)
+{
+    (void)name, (void)out, (void)limit;
+    return 0;
+}
 const Title *title = &(Title){0};
 void bluetooth_register_remote(uint8_t *settings, size_t bytes) {}
 void camera_set_bar_above(int above) {}

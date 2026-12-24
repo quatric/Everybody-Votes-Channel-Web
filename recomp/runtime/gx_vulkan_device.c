@@ -229,6 +229,7 @@ void vk_create_device(void)
             fprintf(stderr, "vulkan: this device can't count its own work, so WII_RECOMP_GPU_COUNTERS does nothing\n");
         }
     }
+#ifdef VK_KHR_portability_subset // Some platforms' headers leave it out; only Metal needs it.
     // Vulkan on Metal leaves some things out, and using what's left must be declared.
     VkPhysicalDevicePortabilitySubsetFeaturesKHR portability = {
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PORTABILITY_SUBSET_FEATURES_KHR, .pNext = (void *)info.pNext};
@@ -241,6 +242,7 @@ void vk_create_device(void)
         extensions[info.enabledExtensionCount++] = PORTABILITY_SUBSET;
         info.pNext = &portability;
     }
+#endif
     vk_check(vkCreateDevice(vk.physical, &info, 0, &vk.device), "creating the device");
     if (vk.counting) {
         PFN_vkAcquireProfilingLockKHR lock =

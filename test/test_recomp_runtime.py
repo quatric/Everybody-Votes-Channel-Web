@@ -265,7 +265,7 @@ class ExitTasks(unittest.TestCase):
         }
         self.assertGreaterEqual(len(registered), 5)
         console = (RUNTIME / "console.c").read_text()
-        power_off = re.search(r"void console_power_off\(const char \*how\) \{(.*?)\n\}", console, re.S).group(1)
+        power_off = re.search(r"void console_power_off\(const char \*how\)\s*\{(.*?)\n\}", console, re.S).group(1)
         missing = {name: source for name, source in registered.items() if not re.search(rf"\b{name}\(\);", power_off)}
         self.assertEqual(missing, {})
 
