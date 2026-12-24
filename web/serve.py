@@ -2,6 +2,7 @@
 """Serves the page next to this file on http://localhost:8000/. The page needs a few headers
 (COOP and COEP) so the browser lets the game use threads, and, for a channel that goes online, the same two
 /proxy/ paths the real site has (below).  A browser can't reach those servers itself."""
+
 import http.client
 import http.server
 import os
@@ -14,7 +15,11 @@ PROXIES = {"/proxy/vt/": "vt.wii.rc24.xyz", "/proxy/vtp/": "vtp.wii.rc24.xyz"}
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
-    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".wasm": "application/wasm", ".js": "text/javascript"}
+    extensions_map = {
+        **http.server.SimpleHTTPRequestHandler.extensions_map,
+        ".wasm": "application/wasm",
+        ".js": "text/javascript",
+    }
 
     def proxy(self):
         """Answers a /proxy/ request from the real server; False if the path isn't one."""
@@ -34,7 +39,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 headers["Content-Type"] = self.headers["Content-Type"]
             try:
                 connection = http.client.HTTPConnection(host, 80, timeout=20)
-                connection.request(self.command, "/" + self.path[len(prefix):], body, headers)
+                connection.request(self.command, "/" + self.path[len(prefix) :], body, headers)
                 upstream = connection.getresponse()
                 data = upstream.read()
             except OSError:
@@ -46,7 +51,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     self.send_header(name, upstream.getheader(name))
             # A HEAD answer carries the length of the file it stands for, but no bytes.
             head = self.command == "HEAD"
-            self.send_header("Content-Length", (upstream.getheader("Content-Length") or "0") if head else str(len(data)))
+            self.send_header(
+                "Content-Length", (upstream.getheader("Content-Length") or "0") if head else str(len(data))
+            )
             self.end_headers()
             if not head:
                 self.wfile.write(data)

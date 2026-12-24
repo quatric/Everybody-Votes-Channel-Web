@@ -12,10 +12,10 @@ is opened with; none are kept in this project. Each content is checked against t
 in the channel's own metadata before it is written. The output is Nintendo's, so it stays
 on your computer: web/build/ is not for sharing.
 """
+
 import hashlib
 import sys
 from pathlib import Path
-
 
 
 def stop(message):
@@ -29,7 +29,9 @@ def main():
     try:
         import libWiiPy
     except ImportError:
-        stop("libWiiPy is needed: python3 -m venv web/.venv && web/.venv/bin/pip install libWiiPy, then run this with web/.venv/bin/python")
+        stop(
+            "libWiiPy is needed: python3 -m venv web/.venv && web/.venv/bin/pip install libWiiPy, then run this with web/.venv/bin/python"
+        )
     title = libWiiPy.title.Title()
     title.load_wad(wad.read_bytes())
     title_id = title.tmd.title_id
@@ -47,16 +49,16 @@ def main():
         expected = bytes(record.content_hash)
         if len(expected) == 40:  # libWiiPy keeps the hash as its hex text.
             expected = bytes.fromhex(expected.decode())
-        if hashlib.sha1(data[:record.content_size]).digest() != expected:
+        if hashlib.sha1(data[: record.content_size]).digest() != expected:
             stop(f"content {record.index} doesn't match the hash in the metadata (a damaged or wrong WAD?)")
         if int(record.content_type) & 0x8000:  # Shared: kept in shared1 under a name of its own, listed in content.map.
             shared.mkdir(exist_ok=True)
             name = f"{len(shared_map) // 28:08x}"
-            (shared / f"{name}.app").write_bytes(data[:record.content_size])
+            (shared / f"{name}.app").write_bytes(data[: record.content_size])
             shared_map += name.encode() + expected
             print(f"wrote shared1/{name}.app ({record.content_size} bytes)")
             continue
-        (content / f"{record.content_id:08x}.app").write_bytes(data[:record.content_size])
+        (content / f"{record.content_id:08x}.app").write_bytes(data[: record.content_size])
         print(f"wrote {record.content_id:08x}.app ({record.content_size} bytes)")
     if shared_map:
         (shared / "content.map").write_bytes(shared_map)

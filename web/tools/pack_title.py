@@ -4,13 +4,14 @@ contents, and the shared ones its metadata names (shared1/content.map says which
 
     python3 web/tools/pack_title.py <Wii storage folder> <output folder>
 """
+
 import shutil
 import struct
 import sys
 from pathlib import Path
 
 MAP_NAME_BYTES, MAP_ENTRY_BYTES, SHARED = 8, 28, 0x8000
-CONTENT_COUNT, CONTENTS_AT, CONTENT_BYTES = 0x1de, 0x1e4, 36
+CONTENT_COUNT, CONTENTS_AT, CONTENT_BYTES = 0x1DE, 0x1E4, 36
 
 
 def main():
@@ -24,13 +25,15 @@ def main():
     shutil.rmtree(out, ignore_errors=True)
     shutil.copytree(title / "content", out / title.relative_to(storage) / "content")
     tmd = (title / "content/title.tmd").read_bytes()
-    count = struct.unpack(">H", tmd[CONTENT_COUNT:CONTENT_COUNT + 2])[0]
+    count = struct.unpack(">H", tmd[CONTENT_COUNT : CONTENT_COUNT + 2])[0]
     shared_map = (storage / "shared1/content.map").read_bytes() if (storage / "shared1/content.map").exists() else b""
-    names = {shared_map[at + MAP_NAME_BYTES:at + MAP_ENTRY_BYTES]: shared_map[at:at + MAP_NAME_BYTES].decode()
-             for at in range(0, len(shared_map) - MAP_ENTRY_BYTES + 1, MAP_ENTRY_BYTES)}
+    names = {
+        shared_map[at + MAP_NAME_BYTES : at + MAP_ENTRY_BYTES]: shared_map[at : at + MAP_NAME_BYTES].decode()
+        for at in range(0, len(shared_map) - MAP_ENTRY_BYTES + 1, MAP_ENTRY_BYTES)
+    }
     kept = b""
     for i in range(count):
-        record = tmd[CONTENTS_AT + CONTENT_BYTES * i:CONTENTS_AT + CONTENT_BYTES * (i + 1)]
+        record = tmd[CONTENTS_AT + CONTENT_BYTES * i : CONTENTS_AT + CONTENT_BYTES * (i + 1)]
         kind, digest = struct.unpack(">H", record[6:8])[0], record[16:36]
         if not kind & SHARED:
             continue
